@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GRPO 算法修正论文阅读报告 · Paper Report</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  window.MathJax = {
+    tex: {
+      inlineMath: [['$', '$'], ['\\(', '\\)']],
+      displayMath: [['$$', '$$'], ['\\[', '\\]']],
+      processEscapes: true
+    },
+    svg: { fontCache: 'global' }
+  };
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Noto+Sans+SC:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #fafafa;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --accent: #4f46e5;
+    --accent-2: #0891b2;
+    --ok: #059669;
+    --warn: #d97706;
+    --risk: #e11d48;
+  }
+  html, body {
+    font-family: 'Inter', 'Noto Sans SC', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+  }
+  .min-h-screen { min-height: 100vh; }
+  .sticky { position: sticky; }
+  .top-0 { top: 0; }
+  .z-50 { z-index: 50; }
+  .max-w-6xl { max-width: 72rem; }
+  .max-w-3xl { max-width: 48rem; }
+  .mx-auto { margin-left: auto; margin-right: auto; }
+  .ml-auto { margin-left: auto; }
+  .hidden { display: none; }
+  .grid { display: grid; }
+  .flex { display: flex; }
+  .flex-wrap { flex-wrap: wrap; }
+  .items-center { align-items: center; }
+  .items-start { align-items: flex-start; }
+  .gap-2 { gap: 0.5rem; }
+  .gap-4 { gap: 1rem; }
+  .gap-5 { gap: 1.25rem; }
+  .gap-6 { gap: 1.5rem; }
+  .px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+  .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+  .py-8 { padding-top: 2rem; padding-bottom: 2rem; }
+  .pt-14 { padding-top: 3.5rem; }
+  .pb-8 { padding-bottom: 2rem; }
+  .p-0 { padding: 0; }
+  .p-4 { padding: 1rem; }
+  .p-5 { padding: 1.25rem; }
+  .mt-1 { margin-top: 0.25rem; }
+  .mt-2 { margin-top: 0.5rem; }
+  .mt-3 { margin-top: 0.75rem; }
+  .mt-4 { margin-top: 1rem; }
+  .mt-5 { margin-top: 1.25rem; }
+  .mt-6 { margin-top: 1.5rem; }
+  .mb-4 { margin-bottom: 1rem; }
+  .w-6 { width: 1.5rem; }
+  .h-6 { height: 1.5rem; }
+  .rounded { border-radius: 0.25rem; }
+  .bg-gradient-to-br { background: linear-gradient(to bottom right, #6366f1, #06b6d4); }
+  .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+  .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+  .text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+  .text-2xl { font-size: 1.5rem; line-height: 2rem; }
+  .text-3xl { font-size: 1.875rem; line-height: 2.25rem; }
+  .text-4xl { font-size: 2.25rem; line-height: 2.5rem; }
+  .font-semibold { font-weight: 600; }
+  .font-extrabold { font-weight: 800; }
+  .leading-tight { line-height: 1.15; }
+  .overflow-x-auto { overflow-x: auto; }
+  .list-disc { list-style-type: disc; }
+  .list-decimal { list-style-type: decimal; }
+  .pl-5 { padding-left: 1.25rem; }
+  .space-y-2 > * + * { margin-top: 0.5rem; }
+  @media (min-width: 768px) {
+    .md\:flex { display: flex; }
+    .md\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .md\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .md\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .md\:text-6xl { font-size: 3.75rem; line-height: 1; }
+  }
+  @media (min-width: 1024px) {
+    .lg\:grid-cols-\[1\.35fr_0\.9fr\] { grid-template-columns: 1.35fr 0.9fr; }
+  }
+  section { scroll-margin-top: 5rem; }
+  code, pre, .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+  a { color: #2563eb; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .ink-muted { color: var(--muted); }
+  .heading-grad {
+    background: linear-gradient(100deg, #0f172a 0%, #4f46e5 52%, #0891b2 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  .pill-indigo { background: #eef2ff; color: #4338ca; }
+  .pill-slate { background: #f1f5f9; color: #334155; }
+  .pill-ok { background: #ecfdf5; color: #047857; }
+  .pill-amber { background: #fffbeb; color: #b45309; }
+  .pill-rose { background: #fff1f2; color: #be123c; }
+  .card {
+    background: white;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+  }
+  .card-title {
+    letter-spacing: 0;
+    font-weight: 700;
+  }
+  nav.topnav {
+    backdrop-filter: blur(10px);
+    background: rgba(250, 250, 250, 0.84);
+    border-bottom: 1px solid var(--line);
+  }
+  nav.topnav a {
+    font-size: 0.82rem;
+    color: #475569;
+    padding: 0.3rem 0.65rem;
+    border-radius: 0.4rem;
+  }
+  nav.topnav a:hover {
+    background: #eef2ff;
+    color: #4338ca;
+    text-decoration: none;
+  }
+  h2.section {
+    font-size: clamp(1.5rem, 2.2vw, 1.95rem);
+    line-height: 1.15;
+    font-weight: 800;
+    letter-spacing: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 0.9rem;
+  }
+  h2.section .num {
+    font-size: 1rem;
+    color: #a5b4fc;
+    font-family: 'JetBrains Mono', monospace;
+    font-weight: 500;
+  }
+  table.layered {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.88rem;
+  }
+  table.layered th, table.layered td {
+    text-align: left;
+    padding: 0.75rem 0.9rem;
+    border-bottom: 1px solid var(--line);
+    vertical-align: top;
+  }
+  table.layered th {
+    background: #f8fafc;
+    font-weight: 700;
+    color: #334155;
+    white-space: nowrap;
+  }
+  .formula {
+    background: white;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 1.15rem;
+    overflow-x: auto;
+  }
+  .formula mjx-container[display="true"] { margin: 0 !important; min-width: max-content; }
+  .formula-note {
+    max-width: none;
+    white-space: normal;
+  }
+  .callout {
+    border-left: 4px solid var(--accent);
+    background: white;
+    border-radius: 14px;
+    border-top: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    padding: 1rem 1.1rem;
+  }
+  details.callout > summary {
+    cursor: pointer;
+    list-style: none;
+    font-weight: 700;
+    letter-spacing: 0;
+  }
+  details.callout > summary::-webkit-details-marker { display: none; }
+  details.callout > summary::after {
+    content: "展开";
+    float: right;
+    color: #64748b;
+    font-size: 0.82rem;
+    font-weight: 600;
+  }
+  details.callout[open] > summary::after { content: "收起"; }
+  details.callout > .fold-body { margin-top: 0.65rem; }
+  .tldr-lines {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0;
+  }
+  .tldr-line {
+    margin: 0;
+    color: #0f172a;
+    line-height: 1.65;
+    font-weight: 400;
+  }
+  .cell-list {
+    margin: 0;
+    padding-left: 1rem;
+  }
+  .cell-list li + li {
+    margin-top: 0.25rem;
+  }
+  .mini {
+    font-size: 0.86rem;
+    line-height: 1.65;
+  }
+  .param {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    border-radius: 0.35rem;
+    background: #f1f5f9;
+    color: #334155;
+    padding: 0.06rem 0.36rem;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 0.84em;
+    font-weight: 600;
+  }
+  .source-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    margin-top: 0.45rem;
+  }
+  .link-chip {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    border: 1px solid #c7d2fe;
+    background: #eef2ff;
+    color: #4338ca;
+    padding: 0.08rem 0.5rem;
+    font-size: 0.76rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .link-chip:hover {
+    background: #e0e7ff;
+    text-decoration: none;
+  }
+  .glossary {
+    position: relative;
+    display: inline-block;
+  }
+  .glossary-trigger {
+    border: 0;
+    border-bottom: 1px dotted #64748b;
+    background: transparent;
+    color: inherit;
+    padding: 0;
+    font: inherit;
+    cursor: pointer;
+  }
+  .glossary-trigger:hover,
+  .glossary-trigger:focus-visible {
+    color: var(--accent);
+    outline: none;
+  }
+  .glossary-popover {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 0.55rem);
+    z-index: 60;
+    display: none;
+    width: min(22rem, 78vw);
+    transform: translateX(-50%);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: white;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
+    color: #334155;
+    padding: 0.8rem 0.9rem;
+    font-size: 0.84rem;
+    line-height: 1.65;
+  }
+  .glossary-popover::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -0.42rem;
+    width: 0.75rem;
+    height: 0.75rem;
+    transform: translateX(-50%) rotate(45deg);
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    background: white;
+  }
+  .glossary-title {
+    display: block;
+    margin-bottom: 0.25rem;
+    color: #0f172a;
+    font-weight: 700;
+  }
+  .glossary.is-open .glossary-popover {
+    display: block;
+  }
+  .term-list {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .term {
+    display: grid;
+    grid-template-columns: minmax(8.5rem, 12rem) 1fr;
+    gap: 0.75rem;
+    align-items: start;
+    padding: 0.85rem 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .term:last-child { border-bottom: 0; padding-bottom: 0; }
+  .term dt {
+    font-weight: 800;
+    color: #334155;
+  }
+  .term dd {
+    margin: 0;
+    color: #64748b;
+    line-height: 1.7;
+  }
+  .term dd p {
+    margin: 0;
+  }
+  .term dd p + p {
+    margin-top: 0.55rem;
+  }
+  @media (max-width: 720px) {
+    .term { grid-template-columns: 1fr; gap: 0.25rem; }
+  }
+  .issue {
+    border-left: 4px solid #0891b2;
+    background: #f8fbff;
+  }
+</style>
+</head>
+<body class="min-h-screen">
+
+<nav class="topnav sticky top-0 z-50">
+  <div class="max-w-6xl mx-auto px-6 py-3 flex items-center gap-6">
+    <div class="flex items-center gap-2">
+      <div class="w-6 h-6 rounded bg-gradient-to-br from-indigo-500 to-cyan-500"></div>
+      <span class="font-semibold text-sm">Paper Reader · HTML Report</span>
+    </div>
+    <div class="ml-auto hidden md:flex items-center">
+      <a href="#summary">总览</a>
+      <a href="#map">问题映射</a>
+      <a href="#granularity">粒度拆分</a>
+      <a href="#papers">逐篇精读</a>
+      <a href="#compare">方法对比</a>
+      <a href="#recipes">落地建议</a>
+      <a href="#sources">来源</a>
+    </div>
+  </div>
+</nav>
+
+<section id="summary" class="max-w-6xl mx-auto px-6 pt-14 pb-8">
+  <div>
+    <div class="flex flex-wrap gap-2 mb-4">
+      <span class="pill pill-indigo">RLVR / GRPO</span>
+      <span class="pill pill-ok">7 精读 + 3 补充</span>
+      <span class="pill pill-amber">2025-2026</span>
+      <span class="pill pill-rose">Stability · Bias · Utilization</span>
+    </div>
+    <h1 class="text-4xl md:text-6xl font-extrabold leading-tight heading-grad">GRPO 算法修正论文阅读报告</h1>
+    <p class="mt-5 text-lg ink-muted max-w-3xl">
+      阅读范围覆盖 DAPO、Dr. GRPO、GSPO、DCPO、ASPO、SAPO、LUSPO 七篇精读，
+      另附 TreeAdv、DHPO、Stabilizing RL with LLMs 三篇补充快读。重点是几类问题：
+      训练不稳定、长度偏置、零梯度、rollout 利用率低，以及 GRPO/GSPO 后续的 ratio、clipping 和长度修正。
+      REINFORCE++、GPG、REAL、VAPO 与 AReaL 已单独整理到
+      <a href="grpo_algorithm_fixes_reading_report_2_2026.html">GRPO 算法修正论文阅读报告二</a>。
+    </p>
+    <div class="mt-5 callout">
+      <div class="tldr-lines">
+        <p class="tldr-line">TL;DR</p>
+        <p class="tldr-line">DAPO：复现 R1-Zero 风格 RLVR 的第一个强开源 recipe，重点修 entropy collapse、零梯度和超长截断噪声。</p>
+        <p class="tldr-line">Dr. GRPO：指出长度归一化与组内 std 归一化会改变优化目标，训练中的 length increase 不一定是能力涌现。</p>
+        <p class="tldr-line">GSPO：把 token-level importance ratio 改成 sequence-level ratio，解决 reward 粒度和优化粒度不匹配，尤其适合 MoE。</p>
+        <p class="tldr-line">DCPO：针对固定 clipping 和同奖赏零梯度，提出动态 clipping、平滑 advantage 与 OTM，提高有效 rollout 利用率。</p>
+        <p class="tldr-line">ASPO：把正 advantage token 的 IS ratio 反过来当权重，修“好 token 越低概率越学不到”的错配。</p>
+        <p class="tldr-line">SAPO：把 GRPO/GSPO 的 hard clipping 改成 temperature-controlled soft gate，保留近 on-policy token 的有效梯度。</p>
+        <p class="tldr-line">LUSPO：修 GSPO 的长度偏置，让 sequence-level optimization 不再诱发 response length collapse。</p>
+        <p class="tldr-line">补充快读：TreeAdv/DHPO/Stabilizing RL 继续沿树状 advantage、混合 ratio 和 MoE 稳定性推进。</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid md:grid-cols-4 gap-4 mt-6">
+    <div class="card p-4"><div class="text-3xl font-extrabold">DAPO</div><div class="ink-muted text-sm mt-1">复现级 GRPO recipe</div></div>
+    <div class="card p-4"><div class="text-3xl font-extrabold">Dr.</div><div class="ink-muted text-sm mt-1">去长度/难度偏置</div></div>
+    <div class="card p-4"><div class="text-3xl font-extrabold">GSPO</div><div class="ink-muted text-sm mt-1">sequence-level ratio</div></div>
+    <div class="card p-4"><div class="text-3xl font-extrabold">DCPO</div><div class="ink-muted text-sm mt-1">动态 clipping / RUR</div></div>
+    <div class="card p-4"><div class="text-3xl font-extrabold">ASPO</div><div class="ink-muted text-sm mt-1">asymmetric IS weighting</div></div>
+    <div class="card p-4"><div class="text-3xl font-extrabold">SAPO</div><div class="ink-muted text-sm mt-1">soft adaptive clipping</div></div>
+    <div class="card p-4"><div class="text-3xl font-extrabold">LUSPO</div><div class="ink-muted text-sm mt-1">length-unbiased GSPO</div></div>
+  </div>
+</section>
+
+<section id="map" class="max-w-6xl mx-auto px-6 py-8">
+  <h2 class="section"><span class="num">01</span>问题映射</h2>
+  <div class="card p-0 mt-4 overflow-x-auto">
+    <table class="layered">
+      <thead>
+        <tr>
+          <th>GRPO/RLVR 症状</th>
+          <th>根因</th>
+          <th>对应论文与核心修正</th>
+          <th>工程含义</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>训练不稳定 / entropy collapse</strong></td>
+          <td>固定 clip 把低概率 exploration token 的上升空间压得太窄；长 CoT 中 reward 噪声和过长截断进一步扰动。</td>
+          <td>
+            <ul class="cell-list">
+              <li>DAPO: Clip-Higher、Soft Overlong Punishment</li>
+              <li>GSPO: sequence-level clipping</li>
+              <li>DCPO: DAC</li>
+              <li>ASPO: 正 advantage token 的 asymmetric IS weighting</li>
+              <li>SAPO: soft gate 替代 hard clipping</li>
+            </ul>
+          </td>
+          <td>不要只看 reward 曲线；同时监控 entropy、长度、clipping ratio、RUR、截断率。</td>
+        </tr>
+        <tr>
+          <td><strong>长度偏置 / overthinking</strong></td>
+          <td>GRPO 实现中按 response length 归一化，使正确长答案被奖励更少、错误长答案被惩罚更少；组内 std 还引入 question difficulty bias。</td>
+          <td>
+            <ul class="cell-list">
+              <li>Dr. GRPO: 移除 <span class="param">|o_i|</span> 与 <span class="param">std(R)</span> 归一化</li>
+              <li>DAPO: token-level loss 修正长序列 token 权重不足</li>
+              <li>LUSPO: 修 GSPO 的 response length collapse</li>
+            </ul>
+          </td>
+          <td>“输出变长”不能直接解释为推理涌现；必须拆 correct/incorrect length。</td>
+        </tr>
+        <tr>
+          <td><strong>零梯度 / 有效样本下降</strong></td>
+          <td>同一 prompt 的 <span class="param">G</span> 个 rollout 全对或全错时，组内标准化 advantage 为 0；训练后期容易大量 prompt 变成全对。</td>
+          <td>
+            <ul class="cell-list">
+              <li>DAPO: dynamic sampling 过滤全对/全错</li>
+              <li>DCPO: smooth advantage standardization 用历史分布保留信号</li>
+            </ul>
+          </td>
+          <td>只提升采样数不够，要看生成样本有多少真正进入 policy update。</td>
+        </tr>
+        <tr>
+          <td><strong>有效 rollout 利用率低 / token 被裁掉</strong></td>
+          <td>同一 prompt 全对/全错时 advantage 消失；固定 clipping 又会让大量 token 无法参与有效更新，生成预算没有充分转化为 policy gradient。</td>
+          <td>
+            <ul class="cell-list">
+              <li>DCPO: RUR 从 GRPO 平均约 43.8% 提到 71.8%</li>
+            </ul>
+          </td>
+          <td>不要只看 rollout 数量；要看 RUR/TCR 等有效更新指标。系统侧异步 rollout 已移到报告二 AReaL。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="granularity" class="max-w-6xl mx-auto px-6 py-8">
+  <h2 class="section"><span class="num">02</span>先分清 sequence 和 token level</h2>
+  <div class="card p-5">
+    <p class="ink-muted">
+      很多 GRPO 改进看起来都在说 sequence-level、token-level，但它们说的并不总是同一层。最容易混的是三件事：
+      reward/advantage 的粒度、importance ratio/clipping 的粒度、以及最后 loss reduction 的粒度。
+    </p>
+    <div class="mt-4 overflow-x-auto">
+      <table class="layered">
+        <thead>
+          <tr>
+            <th>层</th>
+            <th>sequence-level 是什么</th>
+            <th>token-level 是什么</th>
+            <th>对应论文问题</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Reward / Advantage</td>
+            <td>整条 response 一个 reward，例如数学题最终答对为 1、答错为 0；GRPO 再把同组 rollout 的 reward 做相对化，得到每条 response 一个 advantage。</td>
+            <td>每个 token 或每个 reasoning step 有自己的 advantage，例如 value model/GAE 把终点 reward 分配回中间步骤。</td>
+            <td>vanilla GRPO 通常是 sequence advantage 复制到所有 token；value-based 的 token credit assignment 放到报告二的 VAPO 里单独讲。</td>
+          </tr>
+          <tr>
+            <td>Ratio / Clipping</td>
+            <td>比较整条 response 在新旧 policy 下的概率变化，再对整条 response 做 clipping。</td>
+            <td>每个 token 单独算新旧概率比值并 clipping。</td>
+            <td>GSPO 认为 reward 是整条 response 的，所以 ratio/clipping 也应更偏 sequence-level；DAPO/DCPO 则主要修 token-level clipping 过紧的问题。</td>
+          </tr>
+          <tr>
+            <td>Loss Reduction</td>
+            <td>先得到每条 response 的 loss，再把 response 当训练样本聚合。</td>
+            <td>把 token loss 展开后按 token 聚合，或只在单条 response 内做 token mean。</td>
+            <td>DAPO 的 token-level loss、Dr. GRPO 的 length normalization 批评、DCPO 的 OTM，都在改这一层。</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <details class="callout mt-4">
+      <summary>最小例子</summary>
+      <div class="fold-body">
+        <p>同一个 prompt 采样三条 response：A 答对、B 答错、C 答对。GRPO 的组内 reward 会让 A/C 拿正 advantage，B 拿负 advantage。</p>
+        <p>但模型不是一次性“生成整条 response”的黑盒，它是一个 token 一个 token 采样的。因此训练时通常会把 A 的正 advantage 乘到 A 里每个 token 的 logprob loss 上，把 B 的负 advantage 乘到 B 里每个 token 上。</p>
+        <p>这就是最核心的错位：<strong>奖励常常是 sequence-level，动作和梯度却是 token-level</strong>。如果不处理好，正确答案里的废话 token 也会被奖励，错误答案里的正确中间步骤也会被惩罚；如果 loss 聚合再做错，长短 response 的权重还会被额外扭曲。</p>
+      </div>
+    </details>
+    <details class="callout mt-4">
+      <summary>公式里的 A_i,t 怎么理解</summary>
+      <div class="fold-body">
+        <p>GRPO 公式常写成 <span class="param">A_i,t</span>，因为 loss 是逐 token 求和的，每个 token 位置都需要一个 advantage 槽位。</p>
+        <p>但在只有最终 outcome reward 的 vanilla GRPO 里，通常先得到整条 response 的 reward <span class="param">R_i</span>，再做组内标准化得到一个 scalar <span class="param">A_i</span>。此时实现上会把它广播到该 response 的所有 token：<span class="param">A_i,1 = A_i,2 = ... = A_i</span>。</p>
+        <p>所以 token loss 仍然不完全一样，因为每个 token 的 probability ratio、clipping 状态和 KL 不同；只是 advantage 本身没有区分这条 response 内哪个 token 更关键。</p>
+        <p>只有引入 process reward、token/step verifier、value model + GAE 这类机制时，<span class="param">A_i,t</span> 才真正变成随 token 位置变化的 token-level advantage。</p>
+      </div>
+    </details>
+    <details class="callout mt-4">
+      <summary>参数什么时候更新</summary>
+      <div class="fold-body">
+        <p>token-level loss 不表示“每生成一个 token 就更新一次模型”。GRPO 通常先用旧策略为一批 prompt 各采样 <span class="param">G</span> 条 response，算完 reward 和 advantage，再把这些 response 里的所有 token loss 聚合成一个 batch/minibatch loss。</p>
+        <p>随后执行一次反向传播，把所有 token loss 对参数的梯度加总起来；优化器在 <span class="param">optimizer.step()</span> 时统一更新参数。也就是说，token 是 loss 项，response/group 是样本组织方式，真正更新发生在 batch/minibatch 级别。</p>
+        <p>如果实现里有 microbatch 或 gradient accumulation，会先做多次 backward 累积梯度，再做一次 optimizer step；如果 PPO/GRPO 配置了多轮 update epoch，同一批 rollout 数据还可能被复用多次。</p>
+      </div>
+    </details>
+    <details class="callout mt-4">
+      <summary>一句话记法</summary>
+      <div class="fold-body">
+        <p><strong>GRPO 原始直觉：</strong>用同一 prompt 下多条 response 的相对好坏，决定每条 response 里的 token 概率该整体上调还是下调。</p>
+        <p><strong>后续改进：</strong>DAPO/DCPO/ASPO/SAPO 修 token weighting、clipping 和 token loss 利用率；Dr. GRPO/LUSPO 修长度与 std 归一化带来的目标偏置；GSPO 修 sequence reward 与 token ratio 的粒度错配。value-based、分类视角和系统异步 rollout 放到报告二。</p>
+      </div>
+    </details>
+  </div>
+</section>
+
+<section id="papers" class="max-w-6xl mx-auto px-6 py-8">
+  <h2 class="section"><span class="num">03</span>逐篇精读</h2>
+
+  <div class="grid gap-5 mt-4">
+    <article class="card p-5 issue">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="pill pill-indigo">DAPO</span>
+        <span class="pill pill-slate">arXiv:2503.14476v2</span>
+        <span class="pill pill-ok">ByteDance Seed + AIR</span>
+      </div>
+      <h3 class="card-title text-2xl mt-3">DAPO: Decoupled Clip and Dynamic Sampling Policy Optimization</h3>
+      <p class="ink-muted mt-2">
+        DAPO 的价值在于把“naive GRPO 为什么跑不出 R1-Zero”拆成可复现 recipe。作者报告 Qwen2.5-32B 上 naive GRPO 只有 AIME24 avg@32 30 分，
+        DAPO 最终达到 50 分，并开源了系统、数据与训练代码。
+      </p>
+      <div class="callout mt-4">
+        <h4 class="card-title">机制原理</h4>
+        <dl class="term-list mt-3 mini">
+          <div class="term">
+            <dt>Clip-Higher</dt>
+            <dd>
+              <p>PPO/GRPO 的 clipping 本意是限制 policy update 的 trust region，但对正 advantage token 来说，上界会不成比例地限制低概率 token。</p>
+              <p>例如旧策略只给某 token 0.01 概率，普通 <span class="param">1 + eps</span> 上界只能把它推到 0.012；而旧概率 0.9 的常见 token 几乎不受真实限制。</p>
+              <p>这会让模型更容易强化已经会的 exploitation token，却很难提升偶然探索出的关键 reasoning token。DAPO 只放宽上界、不放宽下界，目标是增加“好但原本低概率”的 token 被学习到的机会，同时避免把低概率 token 直接压到 0 造成<span class="glossary" data-glossary><button type="button" class="glossary-trigger" aria-expanded="false" aria-controls="glossary-sampling-collapse">采样空间塌缩</button><span id="glossary-sampling-collapse" class="glossary-popover" role="tooltip"><span class="glossary-title">采样空间塌缩</span>模型生成时概率分布过早集中到少数高概率 token 或固定推理路径，低概率但可能有价值的探索路径几乎再也采不到。结果是 rollout 多样性下降，模型更难发现新的正确推理方式。</span></span>。</p>
+            </dd>
+          </div>
+          <div class="term">
+            <dt>Dynamic Sampling</dt>
+            <dd>
+              <p>GRPO 的 advantage 是同一 prompt 内相对比较。若一组 rollout 全对或全错，所有样本 reward 相同，组内 centered advantage 变成 0，这组 prompt 即使消耗了 rollout，也不给 policy 提供方向。</p>
+              <p>DAPO 过采样后只保留 <span class="param">0 &lt; #correct &lt; G</span> 的组，本质是在训练后期主动寻找“模型刚好有分歧”的 prompt。这些 prompt 同时包含正负样本，能告诉模型哪些推理路径应该上调、哪些应该下调。</p>
+              <p>代价是采样成本会上升，并且全对 prompt 的保持能力不再通过这一步训练。</p>
+            </dd>
+          </div>
+          <div class="term">
+            <dt>Token-Level Loss</dt>
+            <dd>
+              <p>sample-level mean 会让每条 response 在 loss 中权重相同，因此长 CoT 内每个 token 的边际权重更小。</p>
+              <p>这有两个后果：正确长推理里的关键中间步骤学得慢，错误长输出里的重复、乱码、绕圈也罚得轻。</p>
+              <p>DAPO 改成 <span class="glossary" data-glossary><button type="button" class="glossary-trigger" aria-expanded="false" aria-controls="glossary-token-aggregation">token-level 聚合</button><span id="glossary-token-aggregation" class="glossary-popover" role="tooltip"><span class="glossary-title">token-level 聚合</span>原 GRPO 常见做法是先在每条 response 内对 token loss 求平均，再对 response 求平均，所以每条 response 权重相同，长答案里的单个 token 权重更小。DAPO 改成把 group 内所有 response 的 token loss 展开后一起求平均，即除以总 token 数；这样每个 token 权重相同，长 response 的总权重按 token 数增加。</span></span> 后，优化信号跟 token 数量对齐。一个模式只要持续贡献好/坏 reward，就会被按出现的 token 充分强化或抑制，而不是被“这条答案很长”稀释掉。</p>
+              <div class="formula mt-3">
+                <p class="mini ink-muted formula-note">DAPO 原文 Eq. 12 是 maximize objective：<span class="param">J_DAPO</span>；这里按训练代码里的 loss 写成 <span class="param">L = -J</span>，所以多一个负号；分母口径与原文一致。</p>
+                $$L_{\mathrm{DAPO}}(\theta)=
+                -\frac{1}{\sum_{i=1}^{G}m_i}
+                \sum_{i=1}^{G}\sum_{t=1}^{m_i}l_{i,t},
+                \quad m_i=|o_i|.$$
+              </div>
+              <p>DAPO 的分母是当前 batch/group 内 active token 总数。它不是无脑鼓励长 response，而是让每个 active token 拿到同一量级的权重：好长答案会获得更多总正更新，坏长答案也会获得更多总惩罚。</p>
+            </dd>
+          </div>
+          <div class="term">
+            <dt>Overlong Reward Shaping</dt>
+            <dd>
+              <p>长 CoT 训练里，截断不等于推理错误。若把所有超长截断都直接判成负样本，模型会把“推理方向有效但表达太长”的 trajectory 当成坏策略，reward noise 会破坏探索。</p>
+              <p>DAPO 先说明 overlong filtering 能稳定训练，再用 soft overlong punishment 把长度惩罚做成连续区间：没超过期望长度不罚，接近最大长度逐步加罚，真正超过上限才给满惩罚。</p>
+              <p>它把“正确性”和“长度控制”拆开，避免一个 hard penalty 同时惩罚两件事。</p>
+            </dd>
+          </div>
+        </dl>
+      </div>
+      <div class="mt-4 card p-0 overflow-x-auto">
+        <table class="layered">
+          <thead><tr><th>增量</th><th>AIME24 avg@32</th><th>解释</th></tr></thead>
+          <tbody>
+            <tr><td>Naive GRPO</td><td>30</td><td>存在 entropy collapse、zero-gradient、overlong reward noise。</td></tr>
+            <tr><td>+ Overlong Filtering</td><td>36</td><td>先屏蔽截断样本 loss，减少噪声。</td></tr>
+            <tr><td>+ Clip-Higher</td><td>38</td><td>放开正 advantage 的上界，维持探索。</td></tr>
+            <tr><td>+ Soft Overlong Punishment</td><td>41</td><td>从 hard penalty 改成长度感知惩罚。</td></tr>
+            <tr><td>+ Token-level Loss</td><td>42</td><td>改善长 CoT token 权重。</td></tr>
+            <tr><td><strong>DAPO</strong></td><td><strong>50</strong></td><td>Dynamic Sampling 提升有效梯度密度。</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </article>
+
+    <article class="card p-5 issue">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="pill pill-indigo">Dr. GRPO</span>
+        <span class="pill pill-slate">arXiv:2503.20783v2 · COLM 2025</span>
+        <span class="pill pill-ok">Sea AI Lab / NUS / SMU</span>
+      </div>
+      <h3 class="card-title text-2xl mt-3">Understanding R1-Zero-Like Training: A Critical Perspective</h3>
+      <p class="ink-muted mt-2">
+        这篇的核心不是再堆 recipe，而是指出 GRPO 常见实现存在<strong>优化目标偏置</strong>。作者把 Dr. GRPO 称为 Group Relative Policy Optimization Done Right。
+      </p>
+      <div class="formula mt-4">
+        <p class="mini ink-muted formula-note">Dr. GRPO 原文 Sec. 3.2 要移除 <span class="param">1 / m_i</span> 和 reward std normalization，并在实现里用固定 generation budget <span class="param">L</span> 代替随样本变化的长度分母。</p>
+        $$L_{\mathrm{Dr.GRPO}}(\theta)=
+        -\frac{1}{G L}
+        \sum_{i=1}^{G}\sum_{t=1}^{m_i}l_{i,t},
+        \quad L=\text{max completion length}.$$
+      </div>
+      <div class="callout mt-4">
+        <h4 class="card-title">DAPO 与 Dr. GRPO 的关系</h4>
+        <p class="mini ink-muted mt-2">
+          二者都在修原始 GRPO 的 response-length normalization，但不是同一个开关，也不是“一个鼓励长、一个鼓励短”。
+          DAPO 把分母换成当前 batch/group 的 active token 总数 <span class="param">sum m_i</span>；
+          Dr. GRPO 把分母换成固定常数 <span class="param">G * L</span>，其中 <span class="param">L</span> 通常取最大生成长度。
+        </p>
+        <p class="mini ink-muted mt-2">
+          直觉上，DAPO 让所有 active token 按 token 维度平均；Dr. GRPO 则让每个 active token 的系数不再依赖自己这条 response 的实际长度。
+          所以 Dr. GRPO 不是“对 response 长度再归一化”，恰好相反，它是在去掉 <span class="param">1 / m_i</span> 这种随当前生成长度变化的归一化。
+          从优化方向看，<span class="param">1 / (G * L)</span> 只是固定缩放，核心差异是分母不再随 response 长度变化。
+        </p>
+      </div>
+      <div class="callout mt-4">
+        <h4 class="card-title">偏置原理</h4>
+        <dl class="term-list mt-3 mini">
+          <div class="term">
+            <dt>长度归一化偏置</dt>
+            <dd>
+              <p>GRPO 常见实现会把一条 response 的 token loss 除以该 response 长度。这个操作在监督学习里像是普通 mean，但在 RL 里 response 长度不是常数，而是 policy 自己生成出来的随机变量。</p>
+              <p>正确答案有正 advantage 时，长答案每个 token 得到的正向更新更小；错误答案有负 advantage 时，长答案每个 token 受到的惩罚也更小。</p>
+              <p>于是目标函数会隐式偏好“正确答案短一点、错误答案长一点”，训练曲线里的 length increase 可能只是 objective bias，而不一定是模型学会了更深思考。</p>
+            </dd>
+          </div>
+          <div class="term">
+            <dt>难度归一化偏置</dt>
+            <dd>
+              <p>组内 <span class="param">std(R)</span> 归一化看似只是 advantage normalization，但它是在每个 question 内单独做的。</p>
+              <p>对 reward 方差很小的 prompt，例如几乎全对或几乎全错的问题，除以很小的 std 会把该 prompt 的权重放大；对 reward 方差较大的 prompt，权重反而较小。</p>
+              <p>结果是不同难度问题被重新加权，优化目标不再等价于“最大化所有 prompt 的平均可验证 reward”，而混入了由组内方差决定的 difficulty bias。</p>
+            </dd>
+          </div>
+          <div class="term">
+            <dt>Dr. GRPO 修正</dt>
+            <dd>
+              <p>Dr. GRPO 的修正很克制：移除 response length normalization 和 group std normalization，只保留组内 reward 去均值作为相对 advantage。</p>
+              <p>论文进一步指出这个形式与 <span class="glossary" data-glossary><button type="button" class="glossary-trigger" aria-expanded="false" aria-controls="glossary-rloo">RLOO</button><span id="glossary-rloo" class="glossary-popover" role="tooltip"><span class="glossary-title">RLOO</span>RLOO 是 REINFORCE Leave-One-Out。对同一 prompt 的第 i 条 response，它用“其他 G-1 条 response 的平均 reward”作为 baseline：A_i = R_i - mean(R_j, j≠i)。这样不用 value model，也能用组内其他样本估计相对优势。Dr. GRPO 的 R_i - mean(R_all) 与 RLOO 只差 G/(G-1) 的缩放，可并入 learning rate。</span></span> 只差一个可并入 learning rate 的缩放因子。它不是新增复杂 trick，而是把实现拉回更接近无偏 policy gradient 的目标。</p>
+            </dd>
+          </div>
+        </dl>
+      </div>
+      <div class="mt-4 callout">
+        <strong>关键判断：</strong>如果训练中看到 response length 上升，不能立即归因于“模型学会深度思考”。必须拆分 correct 与 incorrect 的长度曲线。
+        Dr. GRPO 的经验结果显示，它能显著压低错误答案长度，同时保持或提升 reasoning benchmark。
+      </div>
+    </article>
+
+    <article class="card p-5 issue">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="pill pill-indigo">GSPO</span>
+        <span class="pill pill-slate">arXiv:2507.18071v2</span>
+        <span class="pill pill-ok">Qwen Team, Alibaba</span>
+      </div>
+      <h3 class="card-title text-2xl mt-3">Group Sequence Policy Optimization</h3>
+      <p class="ink-muted mt-2">
+        GSPO 的核心批评是：GRPO 在 token 级别使用 importance ratio，但 reward 是 sequence 级别的，
+        两者粒度不匹配，长 response 会累积高方差噪声，MoE 的 routing volatility 还会放大 token ratio 波动。
+      </p>
+      <div class="formula mt-4">
+        $$s_i(\theta)=\left(\frac{\pi_\theta(y_i|x)}{\pi_{\theta_{\mathrm{old}}}(y_i|x)}\right)^{1/|y_i|}
+        =\exp\left(\frac{1}{|y_i|}\sum_t \log\frac{\pi_\theta(y_{i,t}|x,y_{i,&lt;t})}{\pi_{\theta_{\mathrm{old}}}(y_{i,t}|x,y_{i,&lt;t})}\right).$$
+      </div>
+      <div class="callout mt-4">
+        <h4 class="card-title">机制原理</h4>
+        <dl class="term-list mt-3 mini">
+          <div class="term">
+            <dt>粒度错配</dt>
+            <dd>
+              <p>GRPO 的 reward 通常是整条答案的 outcome reward：这条 response 对或错。但优化时却对每个 token 单独计算 importance ratio 和 clipping。</p>
+              <p>这会把一个 sequence-level 判断拆成许多 token-level 约束。长答案上的 ratio 噪声会累积，某些 token 被 clip 后还会破坏整条轨迹的梯度一致性。</p>
+              <p>GSPO 的核心判断是：既然 reward 是给整条 response 的，importance ratio 和 clipping 也应该在 response 粒度上定义。</p>
+              <p>具体说，GRPO 里同一条 response 的第 1 个 token 可能 ratio=1.2，第 2 个 token ratio=0.8，第 3 个 token ratio=1.05；即使这条 response 只有一个整体 reward，不同 token 仍会被不同 ratio 加权、不同 clipping 处理。</p>
+              <p>GSPO 改成先把整条 response 的新旧 likelihood 比值合成一个 <span class="param">s_i(theta)</span>，再用这个同一个 <span class="param">s_i</span> 乘整条 response 的 advantage。于是这条 response 内所有 token 的梯度共享同一个 sequence-level 权重。</p>
+            </dd>
+          </div>
+          <div class="term">
+            <dt>Sequence ratio</dt>
+            <dd>
+              <p>GSPO 用整条 response 的 likelihood ratio，并取长度归一化的几何平均，得到 <span class="param">s_i(theta)</span>。</p>
+              <p>几何平均的作用是把不同长度 response 放到可比较尺度上，否则长答案的概率乘积天然更小、波动更大。</p>
+              <p>这样 clipping 排除的是“整条回答相对旧策略已经太 off-policy”的样本，而不是某个局部 token 的瞬时波动。</p>
+            </dd>
+          </div>
+          <div class="term">
+            <dt>MoE 稳定性</dt>
+            <dd>
+              <p>MoE 模型里，每个 token 的专家路由会随参数、精度和执行引擎轻微变化。GRPO 的 token ratio 依赖具体 token 的激活专家，routing volatility 会让 ratio 不稳定。</p>
+              <p>所以 Qwen 团队曾需要 Routing Replay 这类工程补丁来固定旧策略的路由。GSPO 只要求 sequence-level likelihood 在语言建模意义上稳定，更能容忍局部路由抖动。</p>
+              <p>因此，它能减少对 Routing Replay 的依赖。</p>
+            </dd>
+          </div>
+          <div class="term">
+            <dt>GSPO-token</dt>
+            <dd>
+              <p>论文还给出 GSPO-token 作为扩展：当任务确实有 token-level 或 turn-level advantage 时，可以把 sequence-level ratio 思想推广到更细粒度。</p>
+              <p>但在普通 verifier-based reasoning 里，若只有最终对错 reward，直接使用 sequence-level objective 更符合奖励信号来源。</p>
+            </dd>
+          </div>
+        </dl>
+      </div>
+      <div class="mt-4 callout">
+        <strong>关键判断：</strong>GSPO 不一定是所有 dense model 小规模训练的最高分方法，但它解决的是更底层的目标粒度错误。
+        如果你训练的是大 MoE 或有 training/inference engine 精度差异，GSPO 的价值会明显高于一个普通 recipe trick。
+      </div>
+    </article>
+
+    <article class="card p-5 issue">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="pill pill-indigo">DCPO</span>
+        <span class="pill pill-slate">arXiv:2509.02333v2</span>
+        <span class="pill pill-ok">Baichuan</span>
+      </div>
+      <h3 class="card-title text-2xl mt-3">Dynamic Clipping Policy Optimization</h3>
+      <p class="ink-muted mt-2">
+        DCPO 直接针对两个利用率问题：固定 token clipping 对低概率 token 不友好，以及组内同 reward 时 advantage 归零。
+        它的重点指标不是只看 AIME，而是 TCR 与 RUR。
+      </p>
+      <div class="callout mt-4">
+        <h4 class="card-title">和 GRPO 到底差在哪</h4>
+        <p>如果只看 OTM，并拿 canonical GRPO 公式对比，二者确实很接近：都是先在单条 response 内做 token mean，再把 response 作为训练单位聚合。OTM 更像是防止实现退化成 DAPO/TLM 或 batch-level token flatten 的 loss-reduction 选择，不是 DCPO 相对 GRPO 的最大差异。</p>
+        <p>DCPO 真正区别主要有两点：第一，SAS 改 advantage 标准化，让当前组全对/全错时不再直接变成零梯度；第二，DAC 改 token clipping，让旧策略低概率但正 advantage 的 token 有更大的更新空间。</p>
+        <div class="mt-3 overflow-x-auto">
+          <table class="layered">
+            <thead>
+              <tr><th>组件</th><th>创新程度</th><th>一句话定位</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>DAC</td><td><strong>核心改动</strong></td><td>把固定 clipping bound 改成按旧 token 概率自适应，主要解决低概率好 token 学不到。</td></tr>
+              <tr><td>SAS</td><td><strong>核心改动</strong></td><td>把只看当前 group 的 reward 标准化改成结合历史/累计分布，主要解决全对/全错组零梯度。</td></tr>
+              <tr><td>OTM</td><td><strong>实现/聚合口径</strong></td><td>不是新 reward 或新 objective；更像是坚持 response 内 token mean，避免实现退化成跨 response/batch token flatten。</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="callout mt-4">
+        <h4 class="card-title">机制原理</h4>
+        <dl class="term-list mt-3 mini">
+          <div class="term">
+            <dt>DAC</dt>
+            <dd>
+              <p>固定 clipping bound 对所有 token 一视同仁，但不同旧概率 token 的“可学习空间”并不一样。</p>
+              <p>高概率 token 即使被上界限制，仍然容易继续变大；低概率 token 若偶然出现在高 reward 轨迹里，普通上界给它的绝对提升非常小。</p>
+              <p>Dynamic Adaptive Clipping 根据旧策略概率调整 bound：越低概率、但被正 advantage 支持的 token，允许更大的 ratio；同时设置上限避免极端 ratio 把训练打爆。</p>
+              <p>它和 DAPO Clip-Higher 的方向相同，但更细：不是全局放宽上界，而是按 token 概率自适应放宽。</p>
+            </dd>
+          </div>
+          <div class="term">
+            <dt>SAS</dt>
+            <dd>
+              <p>GRPO 的零梯度来自“当前 prompt 的当前 rollout 组没有 reward 差异”。</p>
+              <p>SAS 不直接丢弃这类样本，而是把当前 step 的 reward 标准化与历史累计 reward 分布做平滑。直觉上，它用历史分布提供一个更稳定的参照系。</p>
+              <p>即使当前组全对或全错，也可以从长期 reward 位置判断这些 response 是否仍然应该产生更新。因此 RUR 不会随着训练后期全对/全错组增多而快速掉到很低。</p>
+            </dd>
+          </div>
+          <div class="term">
+            <dt>OTM</dt>
+            <dd>
+              <p>每个 response 会产生很多 token，每个 token 都有一个 policy loss。训练代码最后必须把这些 token loss 汇总成一个标量，这一步叫 loss reduction。</p>
+              <p>GRPO 公式是先在单条 response 内做 token mean，再对同组 response 做 mean；这会让每条 response 的总权重相同，但单个 token 的权重随 response length 变小。</p>
+              <p>DAPO 的 token-level mean 则把同组所有 token 展开后按总 token 数平均；这会让每个 token 权重相同，但长 response 的总权重更大。</p>
+              <p>DCPO 论文里的 OTM 强调只在单条 response 内做 token mean，避免跨 response 或 batch 的 token-level 平均改变不同 response 之间已经由 advantage 表达出的相对关系。</p>
+              <p>一个具体例子：同一 prompt 下 response A 的 advantage=1、长度 500，response B 的 advantage=0.5、长度 1500。若先忽略 ratio/clipping 差异，把每个 token 的基础项看成相同，DAPO/TLM 会让 A 的长度权重是 500/(500+1500)=0.25，B 是 0.75，于是 A 的总贡献是 1×0.25=0.25，B 是 0.5×0.75=0.375；B 明明 advantage 更低，却因为更长而贡献更大。</p>
+              <p>OTM 则先算每条 response 自己的 token mean：A 得到 1，B 得到 0.5，然后再把 response loss 交给后续 batch/microbatch 聚合。这样 A:B 的贡献关系仍接近 1:0.5，而不会被长度变成 0.25:0.375。</p>
+              <p>所以 OTM 不是新的 reward，也不是重新算 advantage；它是在 loss reduction 层面选择“谁被平均、谁不被平均”。</p>
+            </dd>
+          </div>
+          <div class="term">
+            <dt>TCR / RUR</dt>
+            <dd>
+              <p>DCPO 的重要性在于提出了更贴近训练浪费的诊断指标。</p>
+              <p>TCR 看多少 token 因 clipping 被排除在有效更新外；RUR 看生成出来的 response 中有多少带非零 advantage、真正参与 policy update。</p>
+              <p>AIME 分数只能看终点，TCR/RUR 能解释为什么同样 rollout 预算下，有的方法其实在浪费梯度。</p>
+            </dd>
+          </div>
+        </dl>
+      </div>
+      <div class="card p-0 mt-4 overflow-x-auto">
+        <table class="layered">
+          <thead><tr><th>模型</th><th>GRPO RUR</th><th>GSPO RUR</th><th>DCPO RUR</th></tr></thead>
+          <tbody>
+            <tr><td>Qwen2.5-Math-1.5B-Instruct</td><td>45.6%</td><td>-</td><td>67.1%</td></tr>
+            <tr><td>Qwen2.5-3B</td><td>48.3%</td><td>-</td><td>74.3%</td></tr>
+            <tr><td>Qwen2.5-Math-7B</td><td>37.4%</td><td>43.5%</td><td>73.2%</td></tr>
+            <tr><td>Qwen2.5-14B</td><td>43.9%</td><td>47.6%</td><td>72.4%</td></tr>
+            <tr><td><strong>Average</strong></td><td><strong>43.8%</strong></td><td><strong>45.6%</strong></td><td><strong>71.8%</strong></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="mt-4 mini ink-muted">
+        DCPO 在 Qwen2.5-Math-7B 上 AIME24 Avg@1/Avg@32 为 46.7/38.8，超过 GRPO 36.7/32.1、DAPO 36.7/31.6、GSPO 40.0/34.9。
+        但更值得关注的是 RUR：它说明 DCPO 的收益不只是分数更高，而是同样生成预算下更多 response 真的产生了有效梯度。
+      </div>
+    </article>
+
+    <article class="card p-5 issue">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="pill pill-indigo">ASPO</span>
+        <span class="pill pill-slate">arXiv:2510.06062v1</span>
+        <span class="pill pill-ok">Kuaishou + Tsinghua</span>
+      </div>
+      <h3 class="card-title text-2xl mt-3">ASPO: Asymmetric Importance Sampling Policy Optimization</h3>
+      <p class="ink-muted mt-2">
+        ASPO 沿着 DAPO/DCPO 的 token weighting 问题继续往下挖：在 outcome-supervised RL 里，token-level
+        <span class="glossary" data-glossary><button type="button" class="glossary-trigger" aria-expanded="false" aria-controls="glossary-is-ratio">IS ratio</button><span id="glossary-is-ratio" class="glossary-popover" role="tooltip"><span class="glossary-title">IS ratio: Importance Sampling Ratio</span>新策略给某个已采样 token 的概率，除以旧策略采样它时的概率：r = pi_new(token) / pi_old(token)。r &gt; 1 表示当前模型比旧模型更喜欢这个 token；r &lt; 1 表示当前模型更不喜欢它。</span></span>
+        很多时候已经不再像经典 RL 里的分布校正项，而更像直接乘在 token loss 上的训练权重。问题是，正 advantage token 的权重方向和我们想要的学习动态相反。
+      </p>
+      <div class="callout mt-4">
+        <h4 class="card-title">机制原理</h4>
+        <dl class="term-list mt-3 mini">
+          <div class="term">
+            <dt>正样本 IS ratio 错配</dt>
+            <dd>
+              <p>在 GRPO/DAPO 这类 outcome reward 设置里，一条正确 response 的所有 token 通常共享同一个正 advantage。</p>
+              <p>若某个正样本 token 在当前 policy 下已经比旧 policy 概率更高，普通 IS ratio 会给它更大权重；若某个 token 当前概率反而低于旧 policy，普通 ratio 会给它更小权重。</p>
+              <p>这会导致一个很别扭的效果：已经会的高概率 token 被继续放大，真正“落后但属于正确轨迹”的 token 学得更慢，训练更容易 entropy collapse 和 repetition 增长。</p>
+            </dd>
+          </div>
+          <div class="term">
+            <dt>AIS: 只翻转正 advantage token</dt>
+            <dd>
+              <p>ASPO 的 <span class="glossary" data-glossary><button type="button" class="glossary-trigger" aria-expanded="false" aria-controls="glossary-ais">AIS</button><span id="glossary-ais" class="glossary-popover" role="tooltip"><span class="glossary-title">AIS: Asymmetric Importance Sampling</span>非对称重要性采样。ASPO 里“非对称”指正 advantage token 和负 advantage token 用不同权重规则：正样本 token 用倒数权重，负样本 token 保持普通 IS ratio。</span></span> 保持负 advantage token 的 ratio 不变，但对正 advantage token 使用 <span class="glossary" data-glossary><button type="button" class="glossary-trigger" aria-expanded="false" aria-controls="glossary-reciprocal-weight">reciprocal weight</button><span id="glossary-reciprocal-weight" class="glossary-popover" role="tooltip"><span class="glossary-title">reciprocal weight: 倒数权重</span>如果普通 IS ratio 是 r = pi_new / pi_old，那么 reciprocal weight 就是 1 / r = pi_old / pi_new。它不是把 token 概率取倒数，而是把这个 token 在 loss 里的训练权重取倒数。</span></span>。</p>
+              <p>直觉是：正样本里，当前概率越低的 token 越应该被补课；当前概率已经很高的 token 反而应该降权，避免过拟合到少数高置信路径。</p>
+              <p>这不是把 reward 改成 token-level reward，而是在 sequence-level reward 广播到 token 后，重新设计每个 token 的训练权重。</p>
+            </dd>
+          </div>
+          <div class="term">
+            <dt>Soft dual-clipping</dt>
+            <dd>
+              <p>翻转 ratio 后，正样本里极端小概率 token 的权重可能过大。ASPO 因此加入 soft dual-clipping：限制数值爆炸，但保留梯度流。</p>
+              <p>这和 hard clipping 的差别很关键：hard clip 会把越界 token 的梯度直接盖掉；soft clipping 只是把值压住，让这个 token 仍然能参与更新。</p>
+            </dd>
+          </div>
+        </dl>
+      </div>
+      <div class="card p-0 mt-4 overflow-x-auto">
+        <table class="layered">
+          <thead>
+            <tr>
+              <th>同一条正确 response 里的 token</th>
+              <th>旧策略概率</th>
+              <th>当前策略概率</th>
+              <th>普通 IS ratio</th>
+              <th>ASPO 正样本权重</th>
+              <th>直觉</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>token A：模型已经很会</td>
+              <td>0.10</td>
+              <td>0.20</td>
+              <td>r = 0.20 / 0.10 = 2.0</td>
+              <td>1 / r = 0.5</td>
+              <td>普通 GRPO 会继续强推它；ASPO 降权，避免只强化已经高概率的路径。</td>
+            </tr>
+            <tr>
+              <td>token B：属于正确轨迹，但当前概率掉了</td>
+              <td>0.10</td>
+              <td>0.05</td>
+              <td>r = 0.05 / 0.10 = 0.5</td>
+              <td>1 / r = 2.0</td>
+              <td>普通 GRPO 会少学它；ASPO 加权补课，让低概率但正确的 token 更容易被拉回来。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="mt-4 callout">
+        <strong>一句话：</strong>普通 IS ratio 在正样本里容易“越会越奖励、越不会越不学”；ASPO 的 AIS 把正样本权重反过来，让正确轨迹里当前低概率的 token 获得更大训练权重。负样本不反过来，因为如果模型正在更喜欢一个错误 token，普通 ratio 变大正好会加重惩罚。
+      </div>
+      <div class="card p-0 mt-4 overflow-x-auto">
+        <table class="layered">
+          <thead><tr><th>实验设置</th><th>关键数字</th><th>报告含义</th></tr></thead>
+          <tbody>
+            <tr><td>Math · DeepSeek-R1-Distill-Qwen-1.5B</td><td>ASPO-Math 平均 59.3；DAPO 平均 53.5</td><td>在 AIME/AMC/MATH/Minerva/Olympiad 等数学基准上超过 DAPO 和多个 1.5B baseline。</td></tr>
+            <tr><td>Code · LiveCodeBench v5/v6</td><td>ASPO-Code 平均 31.0；DAPO 平均 26.8</td><td>收益不只出现在数学题，也覆盖代码生成。</td></tr>
+            <tr><td>实现</td><td>batch 64、mini-batch 32、每 prompt 采 16 条、最大输出 32768</td><td>基于 DAPO/verl 做改动，主要变量集中在 IS weighting 和 clipping。</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="mt-4 callout">
+        <strong>关键判断：</strong>ASPO 和 DCPO 都在修“低概率好 token 学不到”，但入口不同：DCPO 改 clipping bound，ASPO 改 IS ratio 作为 token weight 的方向。它更适合和 DAPO/DCPO 一起看，而不是放到报告二的 value/classification 路线里。
+      </div>
+    </article>
+
+    <article class="card p-5 issue">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="pill pill-indigo">SAPO</span>
+        <span class="pill pill-slate">arXiv:2511.20347v2</span>
+        <span class="pill pill-ok">Qwen Team, Alibaba</span>
+      </div>
+      <h3 class="card-title text-2xl mt-3">Soft Adaptive Policy Optimization</h3>
+      <p class="ink-muted mt-2">
+        SAPO 站在 GSPO 和 GRPO 中间：它认同 sequence-level coherence 很重要，但认为 hard clipping 太脆。
+        一条 sequence 里只要少数 token 高度 off-policy，GSPO 的 sequence-level hard clip 可能压掉整条样本的梯度；GRPO 的 token hard clip 又会让 token-level ratio 高方差直接造成不稳定。
+      </p>
+      <div class="callout mt-4">
+        <h4 class="card-title">机制原理</h4>
+        <dl class="term-list mt-3 mini">
+          <div class="term">
+            <dt>Soft gate 替代 hard clipping</dt>
+            <dd>
+              <p>SAPO 用 temperature-controlled sigmoid gate 给 token update 连续降权，而不是在 clipping 边界外直接把梯度截断。</p>
+              <p>ratio 接近 1 时，梯度几乎完整保留；ratio 偏离越远，权重越小。它形成的是一个连续 trust region，而不是 GRPO/GSPO 的硬边界。</p>
+              <p>这让“稍微 off-policy 但仍有信息”的 token 继续贡献学习信号，同时压制极端 off-policy token 的噪声。</p>
+            </dd>
+          </div>
+          <div class="term">
+            <dt>Sequence-coherent + token-adaptive</dt>
+            <dd>
+              <p>当一条 response 内 token log-ratio 分散不大时，SAPO 的平均 token gate 会接近一个平滑的 sequence-level gate，行为类似 GSPO。</p>
+              <p>但当只有少数 token 是 outlier 时，SAPO 不会像 GSPO 那样把整条 sequence 都压掉，而是只降低这些 token 的权重，保留其他近 on-policy token 的梯度。</p>
+            </dd>
+          </div>
+          <div class="term">
+            <dt>正负 token 非对称温度</dt>
+            <dd>
+              <p>SAPO 认为负 advantage token 的梯度更容易引入不稳定：负更新会降低 sampled token，同时相对抬高大量未采样 token，在大词表下噪声扩散更明显。</p>
+              <p>因此它给负 token 使用更强的衰减温度，让负梯度在 off-policy 时更快降权；正 token 则保留更多有效学习信号。</p>
+            </dd>
+          </div>
+        </dl>
+      </div>
+      <div class="card p-0 mt-4 overflow-x-auto">
+        <table class="layered">
+          <thead><tr><th>对比对象</th><th>SAPO 的差别</th><th>实验结论</th></tr></thead>
+          <tbody>
+            <tr><td>GRPO</td><td>从 token hard clipping 改成 smooth scaling</td><td>数学推理基准下训练更稳定、Pass@1 更高。</td></tr>
+            <tr><td>GSPO</td><td>保留 sequence coherence，但不因少数 off-policy token 压掉整条 sequence</td><td>同等预算下稳定学习时间更长，样本效率更好。</td></tr>
+            <tr><td>Qwen3-VL 训练</td><td>用于 Qwen3-VL 系列的实际 RL 训练</td><td>在文本、多模态、数学、代码、逻辑任务上相对 GSPO/GRPO-R2 持续提升。</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="mt-4 callout">
+        <strong>关键判断：</strong>SAPO 不是推翻 GSPO，而是把 GSPO 的“按 sequence 保持一致”变得更软、更局部。读它时重点看 hard clipping 的信息损失，而不是只看它有没有新 reward。
+      </div>
+    </article>
+
+    <article class="card p-5 issue">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="pill pill-indigo">LUSPO</span>
+        <span class="pill pill-slate">arXiv:2602.05261v1</span>
+        <span class="pill pill-ok">Meituan</span>
+      </div>
+      <h3 class="card-title text-2xl mt-3">Length-Unbiased Sequence Policy Optimization</h3>
+      <p class="ink-muted mt-2">
+        LUSPO 接在 GSPO 后面读最顺：GSPO 把 ratio/clipping 提到 sequence level，但它的长度归一化和 token 平均仍可能改变 response length 动态。
+        LUSPO 的问题意识是：RLVR 里 response length 的增长、塌缩或稳定，不一定只是能力变化，也可能是算法目标的长度偏置。
+      </p>
+      <div class="callout mt-4">
+        <h4 class="card-title">机制原理</h4>
+        <dl class="term-list mt-3 mini">
+          <div class="term">
+            <dt>GSPO 的长度偏置</dt>
+            <dd>
+              <p>GSPO 用 sequence-level ratio 解决 reward/ratio 粒度错配，但它仍需要把不同长度 response 放到可比较尺度上。</p>
+              <p>如果 loss 里的长度归一化处理不当，长 response 的梯度贡献会被系统性缩放，训练可能诱发 response length collapse，尤其在 VL 或复杂推理任务里会限制探索空间。</p>
+            </dd>
+          </div>
+          <div class="term">
+            <dt>Length-unbiased objective</dt>
+            <dd>
+              <p>LUSPO 目标是让 sequence-level policy optimization 对 response length 无偏：算法不应因为答案更长或更短而自动改变其优化权重，除非 reward 本身明确包含长度项。</p>
+              <p>它修正 GSPO loss 中与 response length 相关的权重，使 length 变化更多反映任务需求和 reward，而不是实现细节。</p>
+            </dd>
+          </div>
+          <div class="term">
+            <dt>长度不是越长越好</dt>
+            <dd>
+              <p>LUSPO 不是简单鼓励长回答。论文还在训练 reward 中加入 accuracy、format 与 overlong reward，说明长度仍要受任务正确性和最大生成长度约束。</p>
+              <p>它真正想避免的是：算法本身把模型推向短到无法探索，或者制造看似“会思考”的虚假长度收益。</p>
+            </dd>
+          </div>
+        </dl>
+      </div>
+      <div class="card p-0 mt-4 overflow-x-auto">
+        <table class="layered">
+          <thead><tr><th>模型/任务</th><th>GSPO</th><th>LUSPO</th><th>变化</th></tr></thead>
+          <tbody>
+            <tr><td>Qwen2.5-7B-Base · text avg</td><td>37.3</td><td>41.3</td><td>+4.0</td></tr>
+            <tr><td>Qwen3-30B-A3B-Instruct · AIME avg</td><td>68.0</td><td>80.0</td><td>+12.0</td></tr>
+            <tr><td>Qwen2.5-VL-7B-Instruct · multimodal avg</td><td>43.6</td><td>45.6</td><td>+2.0</td></tr>
+            <tr><td>Validation response length · Qwen2.5-7B</td><td>2611</td><td>3940</td><td>约 1.5×</td></tr>
+            <tr><td>Validation response length · Qwen3-30B-A3B</td><td>6757</td><td>11014</td><td>约 1.6×</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="mt-4 callout">
+        <strong>关键判断：</strong>LUSPO 和 Dr. GRPO 是一组呼应：Dr. GRPO 批评 GRPO 实现里的 response-length normalization，LUSPO 则批评 GSPO 后续实现里的长度偏置。二者都在提醒：length curve 是算法目标的一部分，不能只当能力指标看。
+      </div>
+    </article>
+
+    <div class="card p-5">
+      <h3 class="card-title text-2xl">补充快读：留在报告一的后续 GRPO/GSPO 修正</h3>
+      <p class="mt-2 mini ink-muted">
+        下面几篇不放到报告二，因为它们没有换到 value-based 或 classification 的大视角，
+        而是继续沿着报告一的主线修 ratio、clipping、长度、advantage redistribution 和 MoE 稳定性。
+      </p>
+      <div class="grid md:grid-cols-2 gap-4 mt-4">
+        <div class="callout">
+          <h4 class="card-title">TreeAdv</h4>
+          <p class="mini ink-muted mt-2">
+            把 group rollouts 显式组织成树，在高不确定位置分支、低不确定 token 共享，
+            再把 leaf rollout advantage 重新分配给内部 tree segments，缓解 flat response advantage 的样本浪费和冗长偏置。
+          </p>
+        </div>
+        <div class="callout">
+          <h4 class="card-title">DHPO</h4>
+          <p class="mini ink-muted mt-2">
+            在一个 clipped surrogate 里混合 token-level ratio 和 sequence-level ratio：
+            token 分支保留细粒度 credit assignment，sequence 分支降低高方差；再用 branch-specific clipping 防止某一支 outlier 主导更新。
+          </p>
+        </div>
+        <div class="callout">
+          <h4 class="card-title">Stabilizing RL with LLMs</h4>
+          <p class="mini ink-muted mt-2">
+            从训练-推理差异和 policy staleness 解释 token-level surrogate 何时能近似 sequence-level reward。
+            对 MoE 来说，importance sampling、clipping 和 Routing Replay 是控制 off-policy 与 routing 漂移的稳定性工具。
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="compare" class="max-w-6xl mx-auto px-6 py-8">
+  <h2 class="section"><span class="num">04</span>方法对比</h2>
+  <div class="card p-0 mt-4 overflow-x-auto">
+    <table class="layered">
+      <thead>
+        <tr>
+          <th>方法</th>
+          <th>最想解决的问题</th>
+          <th>核心改动</th>
+          <th>优势</th>
+          <th>风险与限制</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>DAPO</td>
+          <td>复现失败、entropy collapse、零梯度、截断噪声</td>
+          <td>Clip-Higher + Dynamic Sampling + Token-level Loss + Overlong Shaping</td>
+          <td>开源、recipe 清楚、Qwen2.5-32B 上强</td>
+          <td>Dynamic Sampling 会多生成样本；过滤全对/全错可能丢掉一部分分布信息。</td>
+        </tr>
+        <tr>
+          <td>Dr. GRPO</td>
+          <td>长度偏置与 difficulty bias</td>
+          <td>移除 response length normalization 与 group std normalization</td>
+          <td>改动小、理论清楚、能减少错误长答案</td>
+          <td>不是完整大规模 recipe；主要证明 objective/implementation bias。</td>
+        </tr>
+        <tr>
+          <td>GSPO</td>
+          <td>token-level IS ratio 噪声、MoE RL collapse</td>
+          <td>Sequence-level likelihood ratio 与 sequence-level clipping</td>
+          <td>理论粒度一致，MoE 训练更稳，减少 Routing Replay 需求</td>
+          <td>论文主要报告曲线和内部 Qwen3 实践；公开可复现实验细节较少。</td>
+        </tr>
+        <tr>
+          <td>DCPO</td>
+          <td>固定 clipping 与同 reward 零梯度导致利用率低</td>
+          <td>Dynamic Adaptive Clipping + Smooth Advantage Standardization + OTM</td>
+          <td>RUR/TCR 指标直接，样本利用率提升明显</td>
+          <td>实验以数学任务为主；response max length 3072，和 DAPO 20K 长 CoT 设置不同。</td>
+        </tr>
+        <tr>
+          <td>ASPO</td>
+          <td>正 advantage token 的 IS ratio 权重方向错配</td>
+          <td>Asymmetric IS：正样本 ratio 取 reciprocal + soft dual-clipping</td>
+          <td>直接修 token weighting，缓解 entropy collapse 和 repetition</td>
+          <td>实验主要在 1.5B 规模；结论更适用于 GRPO/DAPO 这类 outcome-supervised token-ratio 设置。</td>
+        </tr>
+        <tr>
+          <td>SAPO</td>
+          <td>hard clipping 在 token/sequence 两端都会丢失有效梯度</td>
+          <td>Temperature-controlled soft gate + positive/negative asymmetric temperature</td>
+          <td>同时保持 sequence coherence 和 token adaptivity，适合 MoE/VL 大规模训练</td>
+          <td>温度超参需要调；论文公开细节主要来自 Qwen3-VL 训练叙述，复现成本较高。</td>
+        </tr>
+        <tr>
+          <td>LUSPO</td>
+          <td>GSPO 的 length normalization 可能诱发 response length collapse</td>
+          <td>Length-unbiased sequence objective + accuracy/format/overlong reward</td>
+          <td>把 sequence-level optimization 与长度偏置拆开，文本和多模态都有收益</td>
+          <td>收益和任务是否需要长推理有关；不能把更长 response 自动等同于更强 reasoning。</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="recipes" class="max-w-6xl mx-auto px-6 py-8">
+  <h2 class="section"><span class="num">05</span>落地建议</h2>
+  <div class="grid md:grid-cols-2 gap-4 mt-4">
+    <div class="card p-5">
+      <h3 class="card-title text-lg">小到中等规模 math RLVR</h3>
+      <p class="mt-2 mini ink-muted">
+        先用 DAPO 作为可复现 baseline；如果出现错误答案越来越长，优先引入 Dr. GRPO 的去长度偏置实现；
+        如果全对/全错组变多、有效 batch 下降，再看 DCPO 的 SAS 或 DAPO dynamic sampling；如果 entropy/repetition 先坏掉，再看 ASPO/SAPO 的 token weighting 与 soft clipping。
+      </p>
+    </div>
+    <div class="card p-5">
+      <h3 class="card-title text-lg">想比较替代优化范式</h3>
+      <p class="mt-2 mini ink-muted">
+        REINFORCE++、GPG、REAL、VAPO、AReaL 已移到
+        <a href="grpo_algorithm_fixes_reading_report_2_2026.html">报告二</a>。它们更适合回答“是否还要 GRPO 这个 surrogate 形式”以及“value/classification 视角是否更稳”。
+      </p>
+    </div>
+    <div class="card p-5">
+      <h3 class="card-title text-lg">MoE 与超大模型 RL</h3>
+      <p class="mt-2 mini ink-muted">
+        GSPO 比 DAPO/DCPO 更像 objective 粒度修正。MoE routing 会让 token-level ratio 抖动，sequence-level ratio 能绕开 Routing Replay 的额外复杂度；若 hard sequence clipping 过脆，再看 SAPO。
+      </p>
+    </div>
+    <div class="card p-5">
+      <h3 class="card-title text-lg">GPU 小时成为瓶颈</h3>
+      <p class="mt-2 mini ink-muted">
+        系统侧异步 rollout 已移到
+        <a href="grpo_algorithm_fixes_reading_report_2_2026.html">报告二的 AReaL</a>。报告一只保留 RUR/TCR 这类算法侧有效更新指标。
+      </p>
+    </div>
+  </div>
+</section>
+
+<section id="sources" class="max-w-6xl mx-auto px-6 py-8">
+  <h2 class="section"><span class="num">06</span>论文与来源</h2>
+  <div class="card p-0 mt-4 overflow-x-auto">
+    <table class="layered">
+      <thead>
+        <tr>
+          <th>简称</th>
+          <th>论文</th>
+          <th>版本</th>
+          <th>代码/项目</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>DAPO</td>
+          <td>
+            DAPO: An Open-Source LLM Reinforcement Learning System at Scale
+            <div class="source-actions"><a class="link-chip" href="https://arxiv.org/abs/2503.14476">arXiv</a><a class="link-chip" href="https://arxiv.org/pdf/2503.14476">PDF</a></div>
+          </td>
+          <td>v2, 2025-05-20</td>
+          <td><a href="https://dapo-sia.github.io/">Project Page</a>; built on <a href="https://github.com/volcengine/verl">verl</a></td>
+        </tr>
+        <tr>
+          <td>Dr. GRPO</td>
+          <td>
+            Understanding R1-Zero-Like Training: A Critical Perspective
+            <div class="source-actions"><a class="link-chip" href="https://arxiv.org/abs/2503.20783">arXiv</a><a class="link-chip" href="https://arxiv.org/pdf/2503.20783">PDF</a></div>
+          </td>
+          <td>v2, 2025-10-06, COLM 2025</td>
+          <td><a href="https://github.com/sail-sg/understand-r1-zero">understand-r1-zero</a>; <a href="https://github.com/sail-sg/oat">Oat</a></td>
+        </tr>
+        <tr>
+          <td>GSPO</td>
+          <td>
+            Group Sequence Policy Optimization
+            <div class="source-actions"><a class="link-chip" href="https://arxiv.org/abs/2507.18071">arXiv</a><a class="link-chip" href="https://arxiv.org/pdf/2507.18071">PDF</a></div>
+          </td>
+          <td>v2, 2025-07-28</td>
+          <td>未在论文首页提供代码链接</td>
+        </tr>
+        <tr>
+          <td>DCPO</td>
+          <td>
+            DCPO: Dynamic Clipping Policy Optimization
+            <div class="source-actions"><a class="link-chip" href="https://arxiv.org/abs/2509.02333">arXiv</a><a class="link-chip" href="https://arxiv.org/pdf/2509.02333">PDF</a></div>
+          </td>
+          <td>v2, 2025-09-08</td>
+          <td><a href="https://github.com/lime-RL/DCPO">lime-RL/DCPO</a></td>
+        </tr>
+        <tr>
+          <td>ASPO</td>
+          <td>
+            ASPO: Asymmetric Importance Sampling Policy Optimization
+            <div class="source-actions"><a class="link-chip" href="https://arxiv.org/abs/2510.06062">arXiv</a><a class="link-chip" href="https://arxiv.org/pdf/2510.06062">PDF</a></div>
+          </td>
+          <td>v1, 2025-10-07</td>
+          <td><a href="https://github.com/wizard-III/Archer2.0">wizard-III/Archer2.0</a></td>
+        </tr>
+        <tr>
+          <td>SAPO</td>
+          <td>
+            Soft Adaptive Policy Optimization
+            <div class="source-actions"><a class="link-chip" href="https://arxiv.org/abs/2511.20347">arXiv</a><a class="link-chip" href="https://arxiv.org/pdf/2511.20347">PDF</a></div>
+          </td>
+          <td>v2, 2025-12-01</td>
+          <td>未在论文首页提供代码链接</td>
+        </tr>
+        <tr>
+          <td>LUSPO</td>
+          <td>
+            Length-Unbiased Sequence Policy Optimization: Revealing and Controlling Response Length Variation in RLVR
+            <div class="source-actions"><a class="link-chip" href="https://arxiv.org/abs/2602.05261">arXiv</a><a class="link-chip" href="https://arxiv.org/pdf/2602.05261">PDF</a></div>
+          </td>
+          <td>v1, 2026-02-05</td>
+          <td>未在论文首页提供代码链接</td>
+        </tr>
+        <tr>
+          <td>TreeAdv</td>
+          <td>
+            TreeAdv: Tree-Structured Advantage Redistribution for Group-Based RL
+            <div class="source-actions"><a class="link-chip" href="https://arxiv.org/abs/2601.03703">arXiv</a><a class="link-chip" href="https://arxiv.org/pdf/2601.03703">PDF</a></div>
+          </td>
+          <td>v2, 2026-04-09</td>
+          <td>未在论文首页提供代码链接</td>
+        </tr>
+        <tr>
+          <td>DHPO</td>
+          <td>
+            Orchestrating Tokens and Sequences: Dynamic Hybrid Policy Optimization for RLVR
+            <div class="source-actions"><a class="link-chip" href="https://arxiv.org/abs/2601.05607">arXiv</a><a class="link-chip" href="https://arxiv.org/pdf/2601.05607">PDF</a></div>
+          </td>
+          <td>v1, 2026-01-09</td>
+          <td>论文称 acceptance 后发布代码</td>
+        </tr>
+        <tr>
+          <td>Stabilizing RL</td>
+          <td>
+            Stabilizing Reinforcement Learning with LLMs: Formulation and Practices
+            <div class="source-actions"><a class="link-chip" href="https://arxiv.org/abs/2512.01374">arXiv</a><a class="link-chip" href="https://arxiv.org/pdf/2512.01374">PDF</a></div>
+          </td>
+          <td>v3, 2025-12-03</td>
+          <td>未在论文首页提供代码链接</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="mt-4 text-sm ink-muted">
+    注：这些论文的模型、数据、上下文长度和算力不同，分数不能简单横向排名。本报告未嵌入论文图像；核心证据由论文公式、表格与实验数字重构为结构化 HTML。
+  </p>
+</section>
+
+<script>
+  document.querySelectorAll('[data-glossary]').forEach((node) => {
+    const trigger = node.querySelector('.glossary-trigger');
+    if (!trigger) return;
+    trigger.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const nextOpen = !node.classList.contains('is-open');
+      document.querySelectorAll('[data-glossary].is-open').forEach((openNode) => {
+        openNode.classList.remove('is-open');
+        const openTrigger = openNode.querySelector('.glossary-trigger');
+        if (openTrigger) openTrigger.setAttribute('aria-expanded', 'false');
+      });
+      node.classList.toggle('is-open', nextOpen);
+      trigger.setAttribute('aria-expanded', String(nextOpen));
+    });
+  });
+  document.addEventListener('click', () => {
+    document.querySelectorAll('[data-glossary].is-open').forEach((node) => {
+      node.classList.remove('is-open');
+      const trigger = node.querySelector('.glossary-trigger');
+      if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    });
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    document.querySelectorAll('[data-glossary].is-open').forEach((node) => {
+      node.classList.remove('is-open');
+      const trigger = node.querySelector('.glossary-trigger');
+      if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    });
+  });
+</script>
+
+</body>
+</html>

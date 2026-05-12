@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GDPO: Group reward-Decoupled Normalization Policy Optimization for Multi-reward RL Optimization · Paper Report</title>
+<script>
+  window.MathJax = {
+    tex: {
+      inlineMath: [['$', '$'], ['\\(', '\\)']],
+      displayMath: [['$$', '$$'], ['\\[', '\\]']],
+      processEscapes: true
+    },
+    svg: { fontCache: 'global' }
+  };
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+<style>
+
+  :root {
+    --bg: #f7f8fb;
+    --paper: #ffffff;
+    --ink: #111827;
+    --sub: #475569;
+    --muted: #64748b;
+    --line: #dbe3ee;
+    --line-2: #edf1f6;
+    --indigo: #4f46e5;
+    --cyan: #0e7490;
+    --green: #047857;
+    --amber: #b45309;
+    --rose: #be123c;
+    --shadow: 0 16px 44px rgba(15, 23, 42, 0.08);
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: Inter, "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: #3730a3; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+  .nav {
+    position: sticky;
+    top: 0;
+    z-index: 30;
+    background: rgba(247, 248, 251, 0.88);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
+  }
+  .nav-inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: max-content; font-weight: 850; }
+  .brand-mark { width: 24px; height: 24px; border-radius: 6px; background: linear-gradient(135deg, var(--indigo), var(--cyan)); }
+  .nav-links { margin-left: auto; display: flex; flex-wrap: wrap; gap: 4px; }
+  .nav-links a { text-decoration: none; color: var(--sub); font-size: 13px; padding: 6px 9px; border-radius: 6px; }
+  .nav-links a:hover { background: #eef2ff; color: #3730a3; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 24px; }
+  .hero { padding: 42px 0 28px; }
+  .hero-card {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background:
+      linear-gradient(120deg, rgba(79, 70, 229, 0.12), rgba(14, 116, 144, 0.10) 48%, rgba(4, 120, 87, 0.10)),
+      var(--paper);
+    box-shadow: var(--shadow);
+    padding: 32px;
+  }
+  .multi-hero { padding: 44px 0 22px; }
+  .multi-hero h1 {
+    margin: 0;
+    font-size: clamp(36px, 5vw, 64px);
+    line-height: 1.04;
+    letter-spacing: 0;
+    font-weight: 900;
+  }
+  .heading-grad {
+    background: linear-gradient(100deg, #0f172a 0%, #4f46e5 52%, #0891b2 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .eyebrow { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .pill { display: inline-flex; align-items: center; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 800; letter-spacing: 0; white-space: nowrap; }
+  .pill-indigo { background: #eef2ff; color: #4338ca; }
+  .pill-cyan { background: #ecfeff; color: #0e7490; }
+  .pill-green { background: #ecfdf5; color: #047857; }
+  .pill-ok { background: #ecfdf5; color: #047857; }
+  .pill-amber { background: #fffbeb; color: #b45309; }
+  .pill-rose { background: #fff1f2; color: #be123c; }
+  .pill-slate { background: #f1f5f9; color: #334155; }
+  h1 {
+    margin: 0;
+    font-size: clamp(34px, 5.2vw, 64px);
+    line-height: 1.04;
+    letter-spacing: 0;
+  }
+  .hero-lead { max-width: 970px; margin: 18px 0 0; color: var(--sub); font-size: 19px; line-height: 1.75; }
+  .ink-muted { color: var(--sub); }
+  .hero-grid { display: grid; grid-template-columns: 1.25fr .75fr; gap: 18px; margin-top: 24px; }
+  .meta-panel, .take-panel, .section-card, .figure-block, .card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+  }
+  .card { padding: 18px; }
+  .issue { border-left: 4px solid var(--cyan); background: #f8fbff; }
+  .meta-panel { padding: 0; overflow: hidden; }
+  .meta-row { display: grid; grid-template-columns: 130px 1fr; gap: 14px; padding: 13px 16px; border-bottom: 1px solid var(--line-2); }
+  .meta-row:last-child { border-bottom: 0; }
+  .meta-label { color: var(--muted); font-size: 12px; font-weight: 850; text-transform: uppercase; letter-spacing: .04em; }
+  .meta-value { color: var(--ink); font-size: 14px; }
+  .take-panel { padding: 18px; }
+  .take-panel h2 { margin: 0 0 10px; font-size: 17px; }
+  .take-panel p { margin: 0; color: var(--sub); font-size: 15px; }
+  .tldr-lines { display: grid; gap: 6px; margin: 0; }
+  .tldr-line { margin: 0; color: var(--sub); line-height: 1.65; font-weight: 400; }
+  .metric-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 18px; }
+  .metric {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fbfdff;
+    padding: 14px;
+  }
+  .metric .value { font-size: 24px; font-weight: 900; letter-spacing: 0; line-height: 1.2; }
+  .metric .label { margin-top: 4px; color: var(--sub); font-size: 13px; line-height: 1.45; }
+  section { padding: 34px 0; scroll-margin-top: 76px; }
+  .section-head { display: flex; align-items: flex-start; gap: 14px; margin-bottom: 14px; }
+  .sec-no { color: #9aa9ff; font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.2; }
+  h2 { margin: 0; font-size: clamp(28px, 3.4vw, 42px); line-height: 1.15; letter-spacing: 0; }
+  h3 { margin: 0 0 10px; font-size: 19px; line-height: 1.3; letter-spacing: 0; }
+  h4 { margin: 0 0 8px; font-size: 15px; color: var(--ink); letter-spacing: 0; }
+  .card-title { color: var(--ink); font-weight: 850; letter-spacing: 0; }
+  .section-lead { margin: 10px 0 0; color: var(--sub); font-size: 18px; max-width: 960px; }
+  .section-card { padding: 22px; margin-top: 16px; }
+  .section-card p { color: var(--sub); margin: 8px 0; }
+  .grid-1 { display: grid; grid-template-columns: 1fr; gap: 18px; margin-top: 16px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+  .mini-card { border: 1px solid var(--line); border-radius: 8px; padding: 15px; background: #fbfdff; }
+  .mini-card p { margin: 0; font-size: 14px; color: var(--sub); }
+  .note, .callout {
+    border-left: 4px solid var(--cyan);
+    background: #f8fbff;
+    border-radius: 8px;
+    padding: 13px 15px;
+    color: var(--sub);
+    margin-top: 16px;
+  }
+  .note p, .callout p { margin: 8px 0; }
+  .note-warn { border-left-color: var(--amber); background: #fffbeb; }
+  .note-risk { border-left-color: var(--rose); background: #fff7f8; }
+  .note-ok { border-left-color: var(--green); background: #f0fdf4; }
+  details.callout > summary {
+    cursor: pointer;
+    list-style: none;
+    font-weight: 850;
+    color: var(--ink);
+    letter-spacing: 0;
+  }
+  details.callout > summary::-webkit-details-marker { display: none; }
+  details.callout > summary::after {
+    content: "展开";
+    float: right;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 700;
+  }
+  details.callout[open] > summary::after { content: "收起"; }
+  .fold-body { margin-top: 10px; }
+  .formula { margin: 12px 0; padding: 15px 16px; border: 1px solid var(--line); border-radius: 8px; background: #fbfdff; overflow-x: auto; }
+  .formula-title { margin: 0 0 8px; color: var(--ink); font-weight: 850; }
+  .formula-note { max-width: none; color: var(--muted); font-size: 13px; line-height: 1.55; margin: 0 0 8px; }
+  .formula mjx-container { margin: 0 !important; min-width: max-content; }
+  .param {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    border-radius: 6px;
+    background: #f1f5f9;
+    color: #334155;
+    padding: 1px 6px;
+    font-family: "SFMono-Regular", Consolas, ui-monospace, monospace;
+    font-size: .88em;
+    font-weight: 700;
+  }
+  .code-block { margin: 12px 0 0; background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 16px; font-size: 13px; line-height: 1.65; overflow-x: auto; font-family: "SFMono-Regular", Consolas, ui-monospace, monospace; }
+  .figure-block { padding: 18px; margin-top: 16px; }
+  .figure-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; color: #334155; font-size: 13px; font-weight: 850; letter-spacing: 0; }
+  .figure-frame { display: flex; justify-content: center; overflow-x: auto; border: 1px solid var(--line-2); border-radius: 8px; background: #ffffff; padding: 12px; }
+  .figure-frame img { display: block; width: 100%; max-width: 100%; height: auto; object-fit: contain; }
+  .caption { margin-top: 10px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+  .figure-analysis { margin-top: 12px; border: 1px solid #dbeafe; border-left: 4px solid var(--cyan); border-radius: 8px; background: #f8fbff; padding: 13px 15px; color: var(--sub); font-size: 14px; line-height: 1.7; }
+  .figure-analysis strong { color: var(--ink); font-weight: 850; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 11px 12px; border-bottom: 1px solid var(--line-2); text-align: left; vertical-align: top; line-height: 1.45; }
+  th { background: #f1f5f9; color: #334155; font-weight: 850; white-space: nowrap; }
+  tr:last-child td { border-bottom: 0; }
+  td.num { font-variant-numeric: tabular-nums; font-family: "SFMono-Regular", Consolas, ui-monospace, monospace; }
+  .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); margin-top: 12px; }
+  .table-block { margin-top: 28px; }
+  .table-block:first-child { margin-top: 16px; }
+  .table-block .card-title { margin-bottom: 14px; font-size: 21px; line-height: 1.25; }
+  .table-block .table-wrap { margin-top: 0; }
+  .table-block + .table-block { margin-top: 34px; }
+  .best { color: var(--green); font-weight: 850; }
+  .second { color: #0369a1; font-weight: 800; }
+  .bad { color: var(--rose); font-weight: 800; }
+  ul.clean, .cell-list { margin: 8px 0 0; padding-left: 20px; color: var(--sub); }
+  ul.clean li + li, .cell-list li + li { margin-top: 6px; }
+  .term-list { display: grid; gap: 0.75rem; }
+  .term { display: grid; grid-template-columns: minmax(8.5rem, 12rem) 1fr; gap: 0.75rem; align-items: start; padding: 0.85rem 0; border-bottom: 1px solid var(--line); }
+  .term:last-child { border-bottom: 0; padding-bottom: 0; }
+  .term dt { font-weight: 850; color: #334155; }
+  .term dd { margin: 0; color: var(--sub); line-height: 1.7; }
+  .term dd p { margin: 0; }
+  .term dd p + p { margin-top: 0.55rem; }
+  .source-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .link-chip { display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid #c7d2fe; background: #eef2ff; color: #4338ca; padding: 2px 8px; font-size: 12px; font-weight: 800; white-space: nowrap; text-decoration: none; }
+  .link-chip:hover { background: #e0e7ff; text-decoration: none; }
+  .glossary { position: relative; display: inline-block; }
+  .glossary-trigger { border: 0; border-bottom: 1px dotted #64748b; background: transparent; color: inherit; padding: 0; font: inherit; cursor: pointer; }
+  .glossary-trigger:hover, .glossary-trigger:focus-visible { color: var(--indigo); outline: none; }
+  .glossary-popover {
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + 9px);
+    z-index: 60;
+    display: none;
+    width: min(22rem, 78vw);
+    transform: translateX(-50%);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: white;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.16);
+    color: #334155;
+    padding: 13px 14px;
+    font-size: 13px;
+    line-height: 1.65;
+  }
+  .glossary-popover::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -7px;
+    width: 12px;
+    height: 12px;
+    transform: translateX(-50%) rotate(45deg);
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
+    background: white;
+  }
+  .glossary-title { display: block; margin-bottom: 4px; color: var(--ink); font-weight: 800; }
+  .glossary.is-open .glossary-popover { display: block; }
+  footer { padding: 36px 0 56px; color: var(--muted); font-size: 13px; }
+  @media (max-width: 900px) {
+    .nav-links { display: none; }
+    .hero-grid, .grid-2, .grid-3, .grid-4, .metric-grid { grid-template-columns: 1fr; }
+    .hero-card { padding: 24px; }
+    .meta-row, .term { grid-template-columns: 1fr; gap: 4px; }
+    .wrap { padding: 0 16px; }
+  }
+
+</style>
+</head>
+<body>
+<nav class="nav"><div class="nav-inner"><div class="brand"><span class="brand-mark"></span><span>Paper Reader · GDPO</span></div><div class="nav-links"><a href="#overview">概览</a><a href="#background">问题背景</a><a href="#method">方法机制</a><a href="#experiments">实验结果</a><a href="#implementation">实现细节</a><a href="#risks">边界与风险</a><a href="#sources">来源</a></div></div></nav>
+<header id="overview" class="hero"><div class="wrap"><div class="hero-card"><div class="eyebrow"><span class="pill pill-indigo">arXiv:2601.05242v1</span><span class="pill pill-cyan">NVIDIA Tech Report</span><span class="pill pill-green">Multi-reward RL / GRPO</span></div><h1>GDPO: Group reward-Decoupled Normalization Policy Optimization for Multi-reward RL Optimization</h1><p class="hero-lead">这个 demo 固定为 GDPO 单篇精读风格：compact sticky nav、gradient hero card、metadata panel + TL;DR panel、四个 metric cards、编号章节、公式块、结果表和 source chips。</p><div class="hero-grid"><div class="meta-panel"><div class="meta-row"><div class="meta-label">作者</div><div class="meta-value">Shih-Yang Liu et al.</div></div><div class="meta-row"><div class="meta-label">机构 / 公司</div><div class="meta-value">NVIDIA；HKUST affiliations</div></div><div class="meta-row"><div class="meta-label">来源</div><div class="meta-value"><a href="https://arxiv.org/abs/2601.05242">arXiv abstract</a> · <a href="https://arxiv.org/pdf/2601.05242">PDF</a> · <a href="https://arxiv.org/html/2601.05242v1">HTML v1</a></div></div><div class="meta-row"><div class="meta-label">代码 / 项目</div><div class="meta-value"><a href="https://nvlabs.github.io/GDPO/">Project</a> · <a href="https://github.com/NVlabs/GDPO">GitHub</a></div></div></div><div class="take-panel"><h2>TL;DR</h2><div class="tldr-lines"><p class="tldr-line">问题：multi-reward GRPO 先加权求和再 group-normalize，会把不同 reward combination 压成相同 advantage。</p><p class="tldr-line">方法：每个 reward 先单独 group-wise normalization，再按权重聚合，最后做 batch-wise normalization。</p><p class="tldr-line">结果：tool calling、math reasoning、coding reasoning 中，GDPO 比 GRPO 更好保留主指标和约束指标。</p><p class="tldr-line">工程判断：如果 pipeline 是 reward = w1*r1 + w2*r2 后直接归一化，GDPO 应作为第一优先级替换 baseline。</p></div></div></div><div class="metric-grid"><div class="metric"><div class="value">+2.63pp</div><div class="label">Qwen2.5-1.5B tool-calling Avg Acc: 30.18% -&gt; 32.81%</div></div><div class="metric"><div class="value">+6.3pp</div><div class="label">DeepSeek-R1-1.5B AIME Acc: 23.1% -&gt; 29.4%</div></div><div class="metric"><div class="value">0.2% / 0.1%</div><div class="label">7B 与 Qwen3 AIME exceed ratio under GDPO</div></div><div class="metric"><div class="value">3 rewards</div><div class="label">coding: pass + conditioned length + bug ratio</div></div></div></div></div></header>
+<section id="background"><div class="wrap"><div class="section-head"><div class="sec-no">01</div><div><h2>问题背景</h2><p class="section-lead">单篇报告默认使用 GDPO 风格的章节顺序：问题背景、方法机制、实验结果、实现细节、边界与风险、来源。</p></div></div><div class="grid-3"><div class="mini-card"><h4>GRPO 的默认做法</h4><p>先把同一 response 的多个 reward 加权求和，再在 prompt group 内计算 mean/std advantage。</p></div><div class="mini-card"><h4>隐藏损失</h4><p>sum reward 只保留标量总分，丢掉 reward 组合结构。</p></div><div class="mini-card"><h4>训练后果</h4><p>advantage 分辨率降低，格式、长度、正确性等目标可能互相压制。</p></div></div><div class="formula"><div class="formula-title">Per-reward group normalization</div><p class="formula-note">公式块使用 GDPO 风格的 title + note + display MathJax。</p>$$A_{i,k}=\frac{r_{i,k}-\mathrm{mean}_j r_{j,k}}{\mathrm{std}_j r_{j,k}}$$</div></div></section>
+<section id="method"><div class="wrap"><div class="section-head"><div class="sec-no">02</div><div><h2>方法机制</h2><p class="section-lead">方法章节使用 section-card、term-list 和 formula block 解释机制，不写成松散长文。</p></div></div><div class="section-card"><h3 class="card-title">机制拆解</h3><dl class="term-list"><div class="term"><dt>Decoupled normalization</dt><dd><p>每个 reward 维度先在 group 内独立归一化，保留 reward-specific relative signal。</p></dd></div><div class="term"><dt>Batch-wise normalization</dt><dd><p>聚合后的 advantage 再做 batch mean/std normalization，稳定 reward 数增加后的数值尺度。</p></dd></div></dl></div></div></section>
+<section id="experiments"><div class="wrap"><div class="section-head"><div class="sec-no">03</div><div><h2>实验结果</h2><p class="section-lead">结果章节默认用 table-block 重排论文表格，并在表格后写解释性 note。</p></div></div><div class="table-block"><h3 class="card-title">Result table demo</h3><div class="table-wrap"><table><thead><tr><th>场景</th><th>reward</th><th>结论</th></tr></thead><tbody><tr><td>Tool calling</td><td>format + tool-call accuracy</td><td>GDPO 同时提升 accuracy 和 correct format。</td></tr><tr><td>Math</td><td>correctness + length</td><td>GDPO 改善 accuracy-efficiency trade-off。</td></tr></tbody></table></div></div></div></section>
+<section id="implementation"><div class="wrap"><div class="section-head"><div class="sec-no">04</div><div><h2>实现细节</h2><p class="section-lead">实现章节放落地清单、监控项和复现提醒。</p></div></div><div class="note note-ok"><h3 class="card-title">落地清单</h3><p>保留 reward vector；逐 reward 归一化；聚合；batch-wise normalize；再进入原 clipped loss。</p></div></div></section>
+<section id="risks"><div class="wrap"><div class="section-head"><div class="sec-no">05</div><div><h2>边界与风险</h2><p class="section-lead">风险章节默认保留，避免报告只写优点。</p></div></div><div class="note note-warn"><h3 class="card-title">结论</h3><p>不是 Pareto optimizer；reward 质量仍是上限；大模型和复杂 agent 场景需要本地验证。</p></div></div></section>
+<section id="sources"><div class="wrap"><div class="section-head"><div class="sec-no">06</div><div><h2>来源</h2><p class="section-lead">保留官方来源、PDF、代码和复现备注；不把本地工作流信息放在首屏。</p></div></div><div class="table-wrap"><table><thead><tr><th>论文 / 链接</th><th>作者</th><th>来源</th><th>备注</th></tr></thead><tbody><tr><td><strong>GDPO: Group reward-Decoupled Normalization Policy Optimization for Multi-reward RL Optimization</strong><div class="source-actions"><a class="link-chip" href="https://arxiv.org/abs/2601.05242">arXiv</a><a class="link-chip" href="https://arxiv.org/pdf/2601.05242">PDF</a><a class="link-chip" href="https://nvlabs.github.io/GDPO/">Project</a></div></td><td>Shih-Yang Liu et al.</td><td>arXiv:2601.05242v1</td><td>This demo is the canonical single-paper style example.</td></tr></tbody></table></div></div></section>
+<footer><div class="wrap">Generated with paper-reader fixed report modules.</div></footer>
+<script>
+
+  document.querySelectorAll('[data-glossary]').forEach((node) => {
+    const trigger = node.querySelector('.glossary-trigger');
+    if (!trigger) return;
+    trigger.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const nextOpen = !node.classList.contains('is-open');
+      document.querySelectorAll('[data-glossary].is-open').forEach((openNode) => {
+        openNode.classList.remove('is-open');
+        const openTrigger = openNode.querySelector('.glossary-trigger');
+        if (openTrigger) openTrigger.setAttribute('aria-expanded', 'false');
+      });
+      node.classList.toggle('is-open', nextOpen);
+      trigger.setAttribute('aria-expanded', String(nextOpen));
+    });
+  });
+  document.addEventListener('click', () => {
+    document.querySelectorAll('[data-glossary].is-open').forEach((node) => {
+      node.classList.remove('is-open');
+      const trigger = node.querySelector('.glossary-trigger');
+      if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    });
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    document.querySelectorAll('[data-glossary].is-open').forEach((node) => {
+      node.classList.remove('is-open');
+      const trigger = node.querySelector('.glossary-trigger');
+      if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    });
+  });
+
+</script>
+</body>
+</html>
