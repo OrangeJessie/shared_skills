@@ -17,8 +17,10 @@ Use this skill to fetch, read, and synthesize research papers into high-quality 
 - Resolve `SKILL_DIR` as the directory containing this `SKILL.md`.
 - Run bundled scripts from `SKILL_DIR`; paths in this skill are relative to `SKILL_DIR`.
 - Prefer `scripts/report_builder.py` for final HTML generation. Build a small content spec or Python dict, then call the builder so report modules, spacing, cards, formulas, screenshots, and source tables stay consistent across runs.
+- For named method improvements, use the builder helper `method_item(...)` instead of a loose paragraph plus separate formula/figure blocks. `method_item` accepts prose, `formulas=[...]`, and `figures=[...]`, and renders them together in the same definition item.
 - Prefer `scripts/xhs_screenshots.mjs` for Xiaohongshu-ready screenshots. Do not hand-write one-off Playwright screenshot scripts for each report.
-- Keep `references/html_report_template.html` and `references/multi_paper_deep_read_template.html` as visual references and fallback templates only. The default single-paper builder style is: compact sticky nav, gradient hero card, metadata panel + TL;DR panel, four metric cards, numbered sections (`问题背景` / `方法机制` / `实验结果` / `实现细节` / `边界与风险` / `来源`), section cards, formula blocks, result tables, and source chips. The multi-paper builder style uses a compact comparison report with one card per paper.
+- Prefer `scripts/report_lint.py` after HTML generation. It catches detached formulas/figures in method sections, missing figure captions/interpretations, missing figure lightbox support, unfinished placeholders, Mermaid leftovers, and accidental "同名方法说明" warning cards.
+- Keep `references/html_report_template.html` and `references/multi_paper_deep_read_template.html` as visual references and fallback templates only. The default single-paper builder style follows `workspace/paper-reports/2601.05242_gdpo_paper_report.html`: compact sticky nav, gradient hero card, metadata panel + TL;DR panel, four metric cards, numbered sections (`问题背景` / `方法机制` / `实验结果` / `实现细节` / `边界与风险` / `来源`), section cards, formula blocks, result tables, source chips, and the same CSS tokens. The multi-paper builder style follows `grpo_algorithm_fixes_reading_report_2026.html`.
 - Save only the final `.html`. If the user specifies an output directory, use it. Otherwise prefer `workspace/paper-reports/` under the current workspace when present, and create it if needed.
 
 ## Workflow
@@ -121,6 +123,7 @@ Or import the builder from Python and fill the module content directly:
 ```python
 from scripts.report_builder import (
     latex_formula,
+    method_item,
     metric,
     meta,
     mini_grid,
@@ -148,9 +151,22 @@ spec = {
             "title": "方法机制",
             "lead": "What this section explains.",
             "blocks": [
-                latex_formula(r"L_{\mathrm{method}}(\theta)=\sum_i x_i", note="Display MathJax only for real equations."),
-                screenshot_figure("/abs/path/paper_figure.png", "Original Figure 1", "Caption", "Interpretation"),
-                result_table(["Metric", "Value"], [["HR@5", "+4.62%"]]),
+                    terms_block([
+                        method_item(
+                            "Named improvement",
+                            [
+                                "先写它修复的 failure mode，再写信号如何改变。",
+                                "公式和图必须跟在这个改进下面，不要放到章节末尾。",
+                            ],
+                            formulas=[
+                                latex_formula(r"L_{\mathrm{method}}(\theta)=\sum_i x_i", note="Display MathJax only for real equations.")
+                            ],
+                            figures=[
+                                screenshot_figure("/abs/path/paper_figure.png", "Original Figure 1", "Caption", "Interpretation")
+                            ],
+                        )
+                    ], title="机制拆解"),
+                    result_table(["Metric", "Value"], [["HR@5", "+4.62%"]]),
             ],
         }
     ],
@@ -164,6 +180,7 @@ Module contract:
 - Multi-paper reports use `mode: "multi"`: compact GRPO-style hero, problem/comparison sections, then one fixed `paper_card(...)` per paper. Each card should include metadata pills, mechanism terms, formula blocks, experiment/result table, and caveats when relevant.
 - Figures must go through `screenshot_figure(...)` or a JSON block with `"type": "figure"` and local `"path"`; the renderer defaults `source_kind` to `"screenshot"` and embeds the image as base64 `data:`. Do not link loose local image paths or external decorative images.
 - Formulas must go through `latex_formula(...)` or a JSON block with `"type": "formula"` and `"latex"`; the renderer wraps display equations for MathJax. Use `.param` HTML spans for short inline symbolic mentions in prose.
+- Named improvements must be represented with `method_item(...)` or a `terms_block` item whose `details` list contains the relevant `latex_formula(...)` and `screenshot_figure(...)` blocks. The builder rejects standalone formula/figure blocks inside method/mechanism sections unless `scope: "section"` is explicitly set for a whole-section summary.
 - Tables must use `result_table(...)` or a JSON block with `"type": "table"` so wide content is always horizontally scrollable.
 - Use raw HTML only when intentionally needed, by passing `{"html": "..."}` in a text slot. Plain strings are escaped by default.
 
@@ -245,6 +262,7 @@ Required checks:
 - Verify every embedded figure/table has a substantive interpretation block nearby.
 - Check that every formula and embedded figure answers an immediately adjacent paragraph/item. If it depends on a specific improvement, move it into that improvement instead of leaving it as a standalone card.
 - For large figures, verify the inline preview is not oversized and the click/tap enlargement works: the modal opens, shows the uncropped readable image, and closes by button, outside click, and Escape.
+- Run `python3 "$SKILL_DIR/scripts/report_lint.py" <report.html>` and fix every issue. Treat lint failure as a report bug, not as optional advice.
 - Confirm the report content covers the reading inventory, especially implementation details and limitations.
 - Visually inspect the generated HTML when possible. If the artifact looks bad, revise it before returning the path.
 
@@ -261,12 +279,19 @@ cd "$SKILL_DIR"
 node scripts/xhs_screenshots.mjs /path/to/report.html
 ```
 
+If the bundled Node runtime is available in the Codex desktop workspace dependencies, discover it at runtime and prefer that executable:
+
+```bash
+$BUNDLED_NODE scripts/xhs_screenshots.mjs /path/to/report.html
+```
+
 Default behavior:
 
 - Output directory: `<report-dir>/xhs_screenshots/<report-file-name>/`.
 - Image size: `1080 x 1440`, suitable for Xiaohongshu carousel posts.
 - Mode: `auto`, which captures the cover and each main `section[id]`; if a report has no sections, it falls back to full-page vertical slices.
 - Extra outputs: `00_contact_sheet.png`, `manifest.json`, and a sibling `.zip` archive.
+- Copy outputs: `xhs_copy.md` and `xhs_copy.json`. The script extracts title/brand/pills/TL;DR/metadata from the report and generates a conservative Xiaohongshu draft.
 
 Useful variants:
 
@@ -281,10 +306,11 @@ Quality gate:
 - Open or inspect `00_contact_sheet.png` after generation.
 - If a section screenshot starts too low or cuts an important card, rerun with explicit `--target` values or a JSON `--config`, instead of creating a new ad-hoc browser script.
 - Do not include `00_full_page.png` in the Xiaohongshu upload set; it is only an archive when `--archive` is used.
+- Check `xhs_copy.md`. If it contains `【补公司】` or warnings, fill company/affiliation from the report before replying.
 
-After screenshots, always provide Xiaohongshu copy in this fixed structure:
+After screenshots, always provide Xiaohongshu copy in this fixed structure and title formula:
 
-- `标题`：给 3 个候选，控制在 18-28 个中文字符左右，直说论文/方法/关键结论，避免标题党。
+- `标题`：给 3 个候选，控制在 18-28 个中文字符左右，必须包含 `公司/机构 + 方法名 + 主要解决问题`。例：`Baichuan DCPO：修GRPO零梯度`、`NVIDIA GDPO：修多reward归一化`。不要只写方法名或只写论文结论。
 - `文案`：一段可直接发布的正文，3-6 个短段落；第一段说这篇论文解决什么问题，第二段解释核心机制，第三段总结实验或工程启发。用中文为主，必要技术词保留英文。
 - `Tags`：8-12 个，以 `#` 开头；混合论文主题、方法名、技术方向和读书笔记类标签。
 

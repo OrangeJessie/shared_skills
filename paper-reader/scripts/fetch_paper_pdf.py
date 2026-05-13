@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/opt/homebrew/bin/python3
 """Download a paper PDF from arXiv.
 
 Usage:
@@ -9,8 +9,6 @@ Output: Prints the path to the downloaded PDF file.
 
 Requires: pip install arxiv
 """
-
-from __future__ import annotations
 
 import argparse
 import os

@@ -12,7 +12,7 @@ Typical CLI usage:
 
 Typical Python usage:
 
-    from report_builder import render_report_from_spec, screenshot_figure, latex_formula
+    from report_builder import render_report_from_spec, screenshot_figure, latex_formula, method_item
 
     spec = {
         "mode": "single",
@@ -29,8 +29,14 @@ Typical Python usage:
                 "title": "方法机制",
                 "lead": "What this section explains.",
                 "blocks": [
-                    latex_formula(r"L(\\theta)=\\sum_i x_i", note="Use display MathJax for real equations."),
-                    screenshot_figure("/abs/path/figure.png", "Original Figure 1", "Caption", "Interpretation"),
+                    terms_block([
+                        method_item(
+                            "Named improvement",
+                            ["Explain the failure mode and why this change fixes it."],
+                            formulas=[latex_formula(r"L(\\theta)=\\sum_i x_i", note="Put equations beside the improvement they define.")],
+                            figures=[screenshot_figure("/abs/path/figure.png", "Original Figure 1", "Caption", "Interpretation")],
+                        )
+                    ])
                 ],
             }
         ],
@@ -131,6 +137,38 @@ def result_table(columns: list[Any], rows: list[list[Any]], title: str | None = 
 
 def term(name: str, details: Iterable[Any]) -> dict[str, Any]:
     return {"term": name, "details": list(details)}
+
+
+def method_item(
+    name: str,
+    paragraphs: Iterable[Any] | str | None = None,
+    *,
+    formulas: Iterable[Any] | Any | None = None,
+    figures: Iterable[Any] | Any | None = None,
+    blocks: Iterable[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Return a mechanism item with its explanation, equations, and figures colocated."""
+
+    details: list[Any] = []
+    if paragraphs:
+        if isinstance(paragraphs, (str, dict)):
+            details.append(paragraphs)
+        else:
+            details.extend(list(paragraphs))
+
+    def as_list(value: Iterable[Any] | Any | None) -> list[Any]:
+        if not value:
+            return []
+        if isinstance(value, dict) or isinstance(value, str):
+            return [value]
+        return list(value)
+
+    for formula in as_list(formulas):
+        details.append(latex_formula(formula) if isinstance(formula, str) else formula)
+    details.extend(as_list(figures))
+    if blocks:
+        details.extend(list(blocks))
+    return term(name, details)
 
 
 def terms_block(items: Iterable[dict[str, Any]], title: str | None = None) -> dict[str, Any]:
@@ -351,11 +389,39 @@ REPORT_CSS = r"""
   .code-block { margin: 12px 0 0; background: #0f172a; color: #e2e8f0; border-radius: 8px; padding: 16px; font-size: 13px; line-height: 1.65; overflow-x: auto; font-family: "SFMono-Regular", Consolas, ui-monospace, monospace; }
   .figure-block { padding: 18px; margin-top: 16px; }
   .figure-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; color: #334155; font-size: 13px; font-weight: 850; letter-spacing: 0; }
-  .figure-frame { display: flex; justify-content: center; overflow-x: auto; border: 1px solid var(--line-2); border-radius: 8px; background: #ffffff; padding: 12px; }
-  .figure-frame img { display: block; width: 100%; max-width: 100%; height: auto; object-fit: contain; }
+  .figure-frame { display: flex; justify-content: center; overflow: auto; border: 1px solid var(--line-2); border-radius: 8px; background: #ffffff; padding: 12px; }
+  .figure-zoom { display: flex; justify-content: center; width: 100%; border: 0; background: transparent; padding: 0; cursor: zoom-in; }
+  .figure-frame img { display: block; width: auto; max-width: 100%; max-height: min(52vh, 520px); height: auto; object-fit: contain; }
+  .figure-block[data-preview="full"] .figure-frame img { width: 100%; max-height: none; }
+  .figure-zoom:focus-visible { outline: 3px solid rgba(79, 70, 229, 0.35); outline-offset: 4px; border-radius: 6px; }
   .caption { margin-top: 10px; color: var(--muted); font-size: 13px; line-height: 1.55; }
   .figure-analysis { margin-top: 12px; border: 1px solid #dbeafe; border-left: 4px solid var(--cyan); border-radius: 8px; background: #f8fbff; padding: 13px 15px; color: var(--sub); font-size: 14px; line-height: 1.7; }
   .figure-analysis strong { color: var(--ink); font-weight: 850; }
+  .figure-lightbox[hidden] { display: none; }
+  .figure-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px;
+    background: rgba(15, 23, 42, 0.78);
+  }
+  .figure-lightbox img { max-width: min(96vw, 1500px); max-height: 88vh; object-fit: contain; border-radius: 8px; background: white; box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35); }
+  .figure-lightbox-close {
+    position: fixed;
+    top: 18px;
+    right: 18px;
+    border: 1px solid rgba(255, 255, 255, 0.45);
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.72);
+    color: white;
+    padding: 8px 13px;
+    font: inherit;
+    font-weight: 850;
+    cursor: pointer;
+  }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   th, td { padding: 11px 12px; border-bottom: 1px solid var(--line-2); text-align: left; vertical-align: top; line-height: 1.45; }
   th { background: #f1f5f9; color: #334155; font-weight: 850; white-space: nowrap; }
@@ -460,6 +526,42 @@ GLOSSARY_JS = r"""
   });
 """
 
+FIGURE_LIGHTBOX_JS = r"""
+  const figureLightbox = document.querySelector('[data-figure-lightbox]');
+  if (figureLightbox) {
+    const lightboxImg = figureLightbox.querySelector('img');
+    const closeButton = figureLightbox.querySelector('[data-figure-lightbox-close]');
+    let previousFocus = null;
+    const closeLightbox = () => {
+      figureLightbox.hidden = true;
+      if (lightboxImg) {
+        lightboxImg.removeAttribute('src');
+        lightboxImg.removeAttribute('alt');
+      }
+      if (previousFocus && typeof previousFocus.focus === 'function') previousFocus.focus();
+      previousFocus = null;
+    };
+    document.querySelectorAll('[data-lightbox-src]').forEach((button) => {
+      button.addEventListener('click', () => {
+        previousFocus = document.activeElement;
+        if (lightboxImg) {
+          lightboxImg.src = button.getAttribute('data-lightbox-src') || '';
+          lightboxImg.alt = button.getAttribute('data-lightbox-alt') || '';
+        }
+        figureLightbox.hidden = false;
+        if (closeButton) closeButton.focus();
+      });
+    });
+    if (closeButton) closeButton.addEventListener('click', closeLightbox);
+    figureLightbox.addEventListener('click', (event) => {
+      if (event.target === figureLightbox) closeLightbox();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && !figureLightbox.hidden) closeLightbox();
+    });
+  }
+"""
+
 
 def e(value: Any) -> str:
     return html.escape("" if value is None else str(value), quote=True)
@@ -513,6 +615,41 @@ def render_pills(items: Iterable[Any]) -> str:
 def render_paragraphs(items: Iterable[Any], class_name: str | None = None) -> str:
     cls = f' class="{class_name}"' if class_name else ""
     return "".join(f"<p{cls}>{rich(item)}</p>" for item in items or [])
+
+
+def is_structured_block(item: Any) -> bool:
+    return isinstance(item, dict) and item.get("type") in {
+        "prose",
+        "note",
+        "formula",
+        "figure",
+        "table",
+        "terms",
+        "mini_grid",
+        "list",
+        "details",
+        "code",
+        "html",
+    }
+
+
+def render_mixed_details(items: Iterable[Any]) -> str:
+    parts: list[str] = []
+    pending_paragraphs: list[Any] = []
+
+    def flush_paragraphs() -> None:
+        if pending_paragraphs:
+            parts.append(render_paragraphs(pending_paragraphs))
+            pending_paragraphs.clear()
+
+    for item in items or []:
+        if is_structured_block(item):
+            flush_paragraphs()
+            parts.append(render_block(item, in_paper_card=True))
+        else:
+            pending_paragraphs.append(item)
+    flush_paragraphs()
+    return "".join(parts)
 
 
 def render_tldr(items: Any) -> str:
@@ -571,13 +708,14 @@ def render_formula(block: dict[str, Any]) -> str:
     title = f'<div class="formula-title">{rich(block["title"])}</div>' if block.get("title") else ""
     note_html = f'<p class="formula-note">{rich(block["note"])}</p>' if block.get("note") else ""
     latex = str(block.get("latex", "")).strip()
+    scope = f' data-scope="{e(block["scope"])}"' if block.get("scope") else ""
     if not latex:
         return ""
     if latex.startswith("$$") or latex.startswith("\\["):
         formula_html = latex
     else:
         formula_html = f"$${latex}$$"
-    return f'<div class="formula">{title}{note_html}{formula_html}</div>'
+    return f'<div class="formula"{scope}>{title}{note_html}{formula_html}</div>'
 
 
 def render_figure(block: dict[str, Any]) -> str:
@@ -595,15 +733,19 @@ def render_figure(block: dict[str, Any]) -> str:
     if page:
         badge_text = f"{badge_text} · p.{page}"
     width = f' style="max-width: {e(block["width"])};"' if block.get("width") else ""
+    preview = block.get("preview") or "compact"
+    scope = block.get("scope") or ""
     analysis = block.get("analysis")
     analysis_html = f'<div class="figure-analysis"><strong>图解读：</strong>{rich(analysis)}</div>' if analysis else ""
+    alt = e(block.get("alt", block.get("title", "paper screenshot")))
     return (
-        f'<div class="figure-block" data-source-kind="{e(source_kind)}">'
+        f'<div class="figure-block" data-source-kind="{e(source_kind)}" data-preview="{e(preview)}" data-scope="{e(scope)}">'
         '<div class="figure-title">'
         f'<span>{rich(block.get("title", "Original paper screenshot"))}</span>'
         f'<span class="pill pill-slate">{e(badge_text)}</span>'
         "</div>"
-        f'<div class="figure-frame"><img src="{src}" alt="{e(block.get("alt", block.get("title", "paper screenshot")))}"{width} /></div>'
+        f'<div class="figure-frame"><button type="button" class="figure-zoom" data-lightbox-src="{src}" data-lightbox-alt="{alt}" aria-label="放大图片">'
+        f'<img src="{src}" alt="{alt}" loading="lazy"{width} /></button></div>'
         f'<div class="caption">{rich(block.get("caption", ""))}</div>'
         f"{analysis_html}"
         "</div>"
@@ -634,7 +776,7 @@ def render_terms(block: dict[str, Any], *, in_card: bool = True) -> str:
         terms_html.append(
             '<div class="term">'
             f'<dt>{rich(item.get("term", ""))}</dt>'
-            f'<dd>{render_paragraphs(details)}</dd>'
+            f'<dd>{render_mixed_details(details)}</dd>'
             "</div>"
         )
     inner = f'{title}<dl class="term-list">{"".join(terms_html)}</dl>'
@@ -888,19 +1030,48 @@ def render_document(spec: dict[str, Any], body: str) -> str:
 </head>
 <body>
 {body}
+<div class="figure-lightbox" data-figure-lightbox hidden aria-modal="true" role="dialog">
+  <button type="button" class="figure-lightbox-close" data-figure-lightbox-close>关闭</button>
+  <img alt="" />
+</div>
 <footer><div class="wrap">Generated with paper-reader fixed report modules.</div></footer>
 <script>
 {GLOSSARY_JS}
+{FIGURE_LIGHTBOX_JS}
 </script>
 </body>
 </html>
 """
 
 
+def is_method_section(section: dict[str, Any]) -> bool:
+    text = " ".join(str(section.get(key, "")) for key in ("id", "title", "nav")).lower()
+    return any(token in text for token in ("method", "mechanism", "方法", "机制"))
+
+
+def validate_spec(spec: dict[str, Any]) -> None:
+    issues: list[str] = []
+    for section in spec.get("sections") or []:
+        if not is_method_section(section):
+            continue
+        for index, block in enumerate(section.get("blocks") or [], start=1):
+            if not isinstance(block, dict):
+                continue
+            if block.get("type") in {"formula", "figure"} and block.get("scope") not in {"section", "whole_section"}:
+                issues.append(
+                    f"Section '{section.get('title') or section.get('id')}' block #{index} is a standalone "
+                    f"{block.get('type')}. Put it inside the corresponding method_item(..., formulas=[...], figures=[...]) "
+                    "or set scope='section' only when it summarizes the whole section."
+                )
+    if issues:
+        raise ValueError("paper-reader report spec failed structural validation:\n- " + "\n- ".join(issues))
+
+
 def render_report_from_spec(spec: dict[str, Any]) -> str:
     mode = spec.get("mode", "single")
     if mode not in {"single", "multi"}:
         raise ValueError('spec["mode"] must be "single" or "multi"')
+    validate_spec(spec)
 
     links = build_nav_links(spec)
     pieces = [render_nav(spec, links)]
@@ -960,10 +1131,13 @@ def demo_spec(mode: str) -> dict[str, Any]:
                     [pill("DAPO", "indigo"), pill("arXiv", "slate")],
                     "DAPO 把 naive GRPO 跑不出 R1-Zero 的原因拆成可复现 recipe。",
                     mechanisms=[
-                        term("Clip-Higher", ["放宽正 advantage token 的 clipping 上界，让低概率但正确的探索 token 更容易被学习。"]),
+                        method_item(
+                            "Clip-Higher",
+                            ["放宽正 advantage token 的 clipping 上界，让低概率但正确的探索 token 更容易被学习。"],
+                            formulas=[latex_formula(r"L_{\mathrm{DAPO}}(\theta)=-\frac{1}{\sum_i m_i}\sum_i\sum_t l_{i,t}", title="Clip-Higher objective")],
+                        ),
                         term("Dynamic Sampling", ["过滤全对/全错 prompt，提高有效 policy-gradient 样本密度。"]),
                     ],
-                    blocks=[latex_formula(r"L_{\mathrm{DAPO}}(\theta)=-\frac{1}{\sum_i m_i}\sum_i\sum_t l_{i,t}")],
                     caveats=["采样成本上升；不同任务需要重新校准 overlong penalty。"],
                 )
             ],

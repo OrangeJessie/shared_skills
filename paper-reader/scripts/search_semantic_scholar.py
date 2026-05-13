@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/opt/homebrew/bin/python3
 """Search Semantic Scholar for paper metadata and citations.
 
 Usage:
@@ -11,8 +11,6 @@ Output: JSON with paper metadata including citation counts, TLDR, venue, etc.
 Note: No API key needed for basic usage (rate limit: 100 requests per 5 minutes).
 Uses Semantic Scholar API directly via urllib (no third-party dependency).
 """
-
-from __future__ import annotations
 
 import argparse
 import json

@@ -45,6 +45,7 @@ const DEFAULTS = {
   contactSheet: true,
   archive: false,
   zip: true,
+  copy: true,
   prefix: "xhs",
 };
 
@@ -67,6 +68,7 @@ Options:
   --archive                Save 00_full_page.png as an archive screenshot.
   --no-contact-sheet       Do not create 00_contact_sheet.png.
   --no-zip                 Do not create a zip archive.
+  --no-copy                Do not generate xhs_copy.md / xhs_copy.json.
   --chrome <path>          Browser executable path.
   --help
 
@@ -141,6 +143,9 @@ function parseArgs(argv) {
       case "--no-zip":
         opts.zip = false;
         break;
+      case "--no-copy":
+        opts.copy = false;
+        break;
       case "--chrome":
         opts.chrome = readValue();
         break;
@@ -183,6 +188,193 @@ function reportPathFor(input) {
   }
   if (/^https?:\/\//i.test(input)) return null;
   return path.resolve(input);
+}
+
+function cleanText(value) {
+  return String(value || "")
+    .replace(/\s+/g, " ")
+    .replace(/^问题[：:]\s*/, "")
+    .replace(/^方法[：:]\s*/, "")
+    .replace(/^结果[：:]\s*/, "")
+    .trim();
+}
+
+function firstMeaningful(items, fallback = "") {
+  return (items || []).map(cleanText).find((item) => item.length >= 4) || fallback;
+}
+
+function trimChars(value, maxChars) {
+  const chars = Array.from(cleanText(value));
+  return chars.length > maxChars ? `${chars.slice(0, maxChars - 1).join("")}` : chars.join("");
+}
+
+function stripFinalPunctuation(value) {
+  return cleanText(value).replace(/[。.!！?？；;，,]+$/g, "");
+}
+
+function sentence(value) {
+  const text = stripFinalPunctuation(value);
+  return text ? `${text}。` : "";
+}
+
+function uniqueHashtags(items) {
+  const tags = [];
+  const seen = new Set();
+  for (const item of items) {
+    const text = cleanText(item).replace(/^#/, "").replace(/[^\p{L}\p{N}_-]+/gu, "");
+    if (!text || seen.has(text.toLowerCase())) continue;
+    seen.add(text.toLowerCase());
+    tags.push(`#${text}`);
+    if (tags.length >= 12) break;
+  }
+  return tags;
+}
+
+function splitCompany(value) {
+  const text = cleanText(value)
+    .replace(/affiliations?/ig, "")
+    .replace(/机构|公司|作者|团队/g, "")
+    .replace(/[()（）]/g, " ");
+  return cleanText(text.split(/[;；,，、·|/]/)[0]);
+}
+
+function deriveMethod({ title, brand, pills }) {
+  const brandTail = cleanText((brand || "").split(/[·|]/).pop());
+  if (brandTail && !/paper reader|html report/i.test(brandTail)) return brandTail;
+  const fromTitle = cleanText(title).match(/\b[A-Z][A-Z0-9-]{2,}\b/);
+  if (fromTitle) return fromTitle[0];
+  const pill = (pills || []).find((item) => /^[A-Z][A-Z0-9-]{2,}$/.test(cleanText(item)));
+  return pill ? cleanText(pill) : "方法名";
+}
+
+function deriveCompany({ metadata, pills, title }) {
+  const companyRow = (metadata || []).find((row) => /公司|机构|affiliation|organization|company/i.test(row.label || ""));
+  if (companyRow) {
+    const company = splitCompany(companyRow.value);
+    if (company) return company;
+  }
+  const known = [
+    "OpenAI",
+    "DeepMind",
+    "Google",
+    "Meta",
+    "Microsoft",
+    "NVIDIA",
+    "Anthropic",
+    "Baichuan",
+    "百川智能",
+    "Alibaba",
+    "Tencent",
+    "ByteDance",
+    "字节",
+  ];
+  const haystack = [title, ...(pills || [])].join(" ");
+  return known.find((name) => haystack.includes(name)) || "";
+}
+
+function titleCaseProblem(problem) {
+  const raw = cleanText(problem);
+  if (/zero[-\s]?gradient|零梯度/i.test(raw)) return "修零梯度";
+  if (/clipping|clip/i.test(raw) && /低概率|low[-\s]?prob/i.test(raw)) return "修低概率token裁剪";
+  if (/clipping|clip/i.test(raw)) return "修clipping失效";
+  if (/GRPO/i.test(raw) && /group[-\s]?normalize|normalization|归一化/i.test(raw)) return "修GRPO归一化";
+  if (/advantage/i.test(raw)) return "修advantage信号";
+  if (/reward/i.test(raw) && /normalize|归一化/i.test(raw)) return "修reward归一化";
+  const text = stripFinalPunctuation(problem)
+    .replace(/这篇论文|本文|主要|解决/g, "")
+    .replace(/会把.*$/g, "")
+    .replace(/导致.*$/g, "")
+    .split(/[。；;!?？]/)[0]
+    .split(/[，,]/)[0]
+    .trim();
+  return trimChars(text, 20);
+}
+
+function startsWithLabel(line, label) {
+  return new RegExp(`^\\s*${label}[：:]`).test(String(line || ""));
+}
+
+function buildXhsCopy(data) {
+  const method = deriveMethod(data);
+  const company = deriveCompany(data);
+  const problemSource = data.tldr.find((line) => startsWithLabel(line, "问题")) || data.lead || firstMeaningful(data.tldr, data.title);
+  const problem = titleCaseProblem(problemSource);
+  const mechanism = data.tldr.find((line) => startsWithLabel(line, "方法")) || firstMeaningful(data.methodTerms, firstMeaningful(data.tldr.slice(1), "核心机制见截图"));
+  const evidence = data.tldr.find((line) => startsWithLabel(line, "结果")) || firstMeaningful(data.experimentTexts, "实验结果和工程启发见截图");
+  const companySlot = company || "【补公司】";
+  const warnings = [];
+  if (!company) warnings.push("未自动识别公司/机构；发布前把标题和第一段里的【补公司】替换成论文公司。");
+  if (method === "方法名") warnings.push("未自动识别方法名；发布前替换标题里的方法名。");
+  const problemForVerb = problem.replace(/^修/, "");
+
+  const titles = [
+    `${companySlot} ${method}：${problem}`,
+    `${companySlot}新作 ${method}：${problem}`,
+    `${companySlot} ${method}怎么修${problemForVerb}`,
+  ].map((item) => trimChars(item, 28));
+
+  const body = [
+    sentence(`${companySlot} 这篇 ${method} 主要解决：${cleanText(problemSource)}`),
+    `${sentence(`核心机制看三点：${cleanText(mechanism)}`)}截图里把公式、图和对应改进放在一起，读起来不用来回对照。`,
+    `${sentence(`实验和工程启发：${cleanText(evidence)}`)}重点不是单独调一个超参，而是看它改了哪个训练信号、哪个 objective 或 clipping bound。`,
+  ].join("\n\n");
+
+  const tags = uniqueHashtags([
+    company,
+    method,
+    ...data.pills,
+    "论文精读",
+    "强化学习",
+    "大模型训练",
+    "LLM",
+    "PolicyOptimization",
+    "小红书笔记",
+  ]);
+
+  return { company, method, problem, warnings, titles, body, tags };
+}
+
+async function extractReportSummary(page) {
+  return page.evaluate(() => {
+    const text = (selector) => (document.querySelector(selector)?.textContent || "").replace(/\s+/g, " ").trim();
+    const allText = (selector) => Array.from(document.querySelectorAll(selector)).map((el) => (el.textContent || "").replace(/\s+/g, " ").trim()).filter(Boolean);
+    const metadata = Array.from(document.querySelectorAll(".meta-row")).map((row) => ({
+      label: (row.querySelector(".meta-label")?.textContent || "").replace(/\s+/g, " ").trim(),
+      value: (row.querySelector(".meta-value")?.textContent || "").replace(/\s+/g, " ").trim(),
+    }));
+    const methodSection = document.querySelector("#method, #methods, #mechanism, #mechanisms");
+    const experimentSection = document.querySelector("#experiments, #experiment, #results, #result");
+    return {
+      title: text("h1"),
+      brand: text(".brand"),
+      lead: text(".hero-lead"),
+      pills: allText(".eyebrow .pill"),
+      tldr: allText(".tldr-line"),
+      metadata,
+      methodTerms: methodSection ? Array.from(methodSection.querySelectorAll(".term dt")).map((el) => (el.textContent || "").replace(/\s+/g, " ").trim()).filter(Boolean) : [],
+      experimentTexts: experimentSection ? Array.from(experimentSection.querySelectorAll("p,td,th,h3")).map((el) => (el.textContent || "").replace(/\s+/g, " ").trim()).filter(Boolean).slice(0, 8) : [],
+    };
+  });
+}
+
+async function writeXhsCopy(outDir, copy) {
+  const warningBlock = copy.warnings.length ? `\n\nWarnings:\n${copy.warnings.map((item) => `- ${item}`).join("\n")}\n` : "";
+  const markdown = [
+    "标题：",
+    ...copy.titles.map((title, index) => `${index + 1}. ${title}`),
+    "",
+    "文案：",
+    copy.body,
+    "",
+    "Tags：",
+    copy.tags.join(" "),
+    warningBlock.trimEnd(),
+  ].filter(Boolean).join("\n");
+  const mdPath = path.join(outDir, "xhs_copy.md");
+  const jsonPath = path.join(outDir, "xhs_copy.json");
+  await fs.writeFile(mdPath, `${markdown}\n`);
+  await fs.writeFile(jsonPath, `${JSON.stringify(copy, null, 2)}\n`);
+  return { mdPath, jsonPath };
 }
 
 function defaultOutDir(reportInput) {
@@ -435,6 +627,7 @@ async function main() {
     `,
   });
   await page.waitForTimeout(800);
+  const reportSummary = opts.copy ? await extractReportSummary(page) : null;
 
   let targets;
   if (configTargets.length || opts.targets.length) {
@@ -479,6 +672,8 @@ async function main() {
   await browser.close();
 
   const contactSheet = opts.contactSheet ? await makeContactSheet(outDir, pages) : null;
+  const xhsCopy = opts.copy && reportSummary ? buildXhsCopy(reportSummary) : null;
+  const copyFiles = xhsCopy ? await writeXhsCopy(outDir, xhsCopy) : null;
   let zipPath = opts.zip ? `${outDir}.zip` : null;
   const manifest = {
     report: opts.report,
@@ -490,6 +685,8 @@ async function main() {
     mode: opts.mode,
     archiveFile,
     contactSheet,
+    xhsCopy,
+    copyFiles,
     zipPath,
     pages,
   };

@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/opt/homebrew/bin/python3
 """Search arXiv for academic papers.
 
 Usage:
@@ -11,8 +11,6 @@ Output: JSON array of paper metadata.
 
 Requires: pip install arxiv
 """
-
-from __future__ import annotations
 
 import argparse
 import json

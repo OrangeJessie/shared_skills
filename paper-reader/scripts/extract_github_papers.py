@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/opt/homebrew/bin/python3
 """Extract associated papers from a GitHub repository.
 
 Usage:
@@ -10,8 +10,6 @@ Output: JSON with extracted paper identifiers and metadata.
 
 Uses GitHub REST API + raw.githubusercontent.com directly (no third-party dependency).
 """
-
-from __future__ import annotations
 
 import argparse
 import json
