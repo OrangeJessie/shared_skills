@@ -93,11 +93,13 @@ Figure quality gates:
 
 - Never use random whole-page screenshots as filler.
 - Never add a figure before reading its section and caption.
+- Place each figure exactly where its explanation is needed: inside or immediately after the mechanism, formula, experiment, or ablation item it supports. Do not collect figures into a detached block after a method list; if a figure visualizes a formula, put it next to that formula with a one-sentence purpose before the image.
 - Do not rely on `pdfimages` blindly. Verify extracted assets against a rendered PDF page; arXiv PDFs often split plots, legends, axes, or labels across separate objects.
 - Preserve every panel, axis label, legend, table boundary, and subfigure label such as `(a)`, `(b)`, `(c)`.
 - Do not include paper caption/body text inside a cropped image unless it is intentionally part of the figure.
 - Do not put paper figures in fixed-height containers with `overflow: hidden`.
 - Do not stretch low-resolution images to full width. A main/full-width figure should normally be at least 1600 px wide or roughly 2x expected CSS display width.
+- For large or dense figures, prefer a compact inline preview rather than forcing the image to dominate the page. The preview must be clickable/tappable to open a larger lightbox/modal view that preserves the readable original dimensions.
 - Every embedded figure/table needs a caption and a nearby interpretation block explaining axes/rows/modules, takeaway, support for the paper claim, and caveats.
 - Keep an asset manifest: figure/table id, PDF page, extraction method, source dimensions, embedded dimensions, and completeness check.
 
@@ -187,6 +189,7 @@ Content requirements:
 - Match the user's requested focus. If the user asks for mechanisms, principles, or "原理", prioritize causal explanation over hyperparameter lists; implementation details can be omitted or moved to a short note. If the user asks for reproduction or engineering, then prioritize hyperparameters, batch sizes, rollout counts, optimizer, LR, context length, reward design, clipping, data, hardware, and training duration.
 - Distinguish author claims, direct evidence, and your interpretation.
 - Explain non-obvious mechanisms at tutorial depth: what failure mode it fixes, why the previous objective/system causes that failure, what mathematical or systems principle the new method changes, how the signal flows through training, a small concrete example, and the caveat. Do not leave mechanism sections as label-plus-one-sentence summaries.
+- When a method has named sub-improvements, keep each sub-improvement's prose, formulas, and figures together in the same item/card. Readers should not have to match a standalone formula or figure back to a preceding method name.
 - When a mechanism paragraph uses multiple RL/ML prerequisites such as value model, reward model, advantage, GAE, TD error, bootstrapping, credit assignment, entropy, or KL, first define the objects and their roles before explaining the paper's fix. Prefer a compact "signal flow" explanation from observed reward to token-level update, plus one concrete trajectory example. Do not assume these terms are self-evident just because they are standard.
 - Split dense mechanism text into short paragraphs. A mechanism item should usually contain 2-4 short `<p>` blocks rather than one long `dd` or bullet. Each paragraph should express one step of the reasoning chain.
 - Use concise formal headings such as `实验结果`, `实现细节`, `方法机制`, `复现风险`. Avoid colloquial question headings such as `为什么重要` or `怎么读`.
@@ -198,6 +201,7 @@ Layout requirements:
 - Include local CSS fallback for core utilities used by the page: `grid`, `flex`, spacing, widths, typography, responsive columns, tables, figures, and code blocks. Do not rely solely on Tailwind CDN or any external stylesheet.
 - Keep section spacing compact; avoid large blank gaps between headings and content.
 - Avoid dense two-column cards for long Chinese prose, formulas, or many variables. Prefer one-column flow, definition lists, compact tables, or separated formula blocks.
+- Do not create standalone formula/image galleries for a method section. A formula or figure may be a top-level block only when it summarizes the whole section; otherwise place it under the specific improvement, baseline, ablation, or result it explains.
 - Avoid wall-of-text callouts. Use definition lists, small tables, or stacked items when summarizing multiple methods.
 - If a table cell mentions multiple papers/methods, split them into a short list inside the cell instead of joining them with semicolons.
 - For jargon that may confuse readers, prefer a small click-to-open glossary popover on the term instead of adding a long parenthetical explanation into the paragraph. Glossary popovers must be click/tap triggered, not hover-only tooltips, so they work on mobile and match existing report behavior. Use the established pattern: `<span class="glossary" data-glossary><button type="button" class="glossary-trigger" aria-expanded="false" aria-controls="...">term</button><span id="..." class="glossary-popover" role="tooltip"><span class="glossary-title">...</span>...</span></span>` plus JavaScript that toggles `.is-open`, closes other popovers, and closes on outside click / Escape.
@@ -206,6 +210,7 @@ Layout requirements:
 - Keep `letter-spacing: 0` for Chinese-heavy reports. Do not use negative tracking classes on headings or card titles.
 - Do not nest cards inside cards. Cards are for repeated items, modals, or framed tools, not for every section wrapper.
 - Tables must be wrapped in horizontal scroll containers when wide.
+- Large figure previews should stay visually secondary to the surrounding explanation. Use stable max-width/max-height constraints for the inline preview, and implement a click/tap lightbox with the full image, close button, outside-click close, Escape close, focus handling, and responsive max-width/max-height so the enlarged figure is readable on desktop and mobile.
 
 Formula requirements:
 
@@ -215,6 +220,7 @@ Formula requirements:
 - Keep explanatory prose outside display equations as plain text paragraphs. Do not mix explanatory bullets, `<br>` line breaks, and display MathJax in the same visual block in a way that makes symbols render on their own lines.
 - Use short nonwrapping parameter spans such as `<span class="param">eps_low</span>` for simple variables in prose.
 - Reserve display MathJax `$$...$$` for real equations and put prose explanation before/after the block.
+- Display formulas belong next to the mechanism, objective, bound, or loss they define, not in a detached formula section. If several methods each have formulas, put each formula under its method item.
 - Use `\mathrm{...}` for semantic labels such as `SID`, `Emb`, and model/module names.
 
 Visual requirements:
@@ -237,6 +243,8 @@ Required checks:
 - Confirm all important formulas are valid MathJax and not corrupted by escaping.
 - If images are embedded, decode/list dimensions, compare with the asset manifest and rendered PDF page, and reject incomplete or blurry figures.
 - Verify every embedded figure/table has a substantive interpretation block nearby.
+- Check that every formula and embedded figure answers an immediately adjacent paragraph/item. If it depends on a specific improvement, move it into that improvement instead of leaving it as a standalone card.
+- For large figures, verify the inline preview is not oversized and the click/tap enlargement works: the modal opens, shows the uncropped readable image, and closes by button, outside click, and Escape.
 - Confirm the report content covers the reading inventory, especially implementation details and limitations.
 - Visually inspect the generated HTML when possible. If the artifact looks bad, revise it before returning the path.
 
